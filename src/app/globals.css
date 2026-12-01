@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+/* Identidad visual BÁRBARO: paleta cálida, editorial y minimalista. */
+@theme {
+  --color-ivory: #f5f2ed;
+  --color-warm: #fcfaf7;
+  --color-sand: #d9cdbe;
+  --color-taupe: #9b846d;
+  --color-coffee: #402622;
+  --color-charcoal: #242321;
+  --color-stone: #77736d;
+  --color-line: #e6dfd6;
+  --color-success: #3f6b4f;
+  --color-success-soft: #e7efe8;
+  --color-danger: #9a3b32;
+  --color-danger-soft: #f6e5e2;
+  --color-warning: #8a6417;
+  --color-warning-soft: #f6eedb;
+  --color-info: #46607a;
+  --color-info-soft: #e5ecf2;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), "Times New Roman", serif;
+
+  --radius-card: 0.875rem;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-ivory text-charcoal font-sans;
+  }
+  ::selection {
+    background: var(--color-sand);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-taupe);
+    outline-offset: 2px;
+  }
+  input[type="number"]::-webkit-inner-spin-button {
+    opacity: 0.4;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line bg-warm;
+  }
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-charcoal;
+  }
+  .field {
+    @apply h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-charcoal outline-none transition
+      placeholder:text-stone/70 focus:border-taupe focus:ring-2 focus:ring-sand/60 disabled:cursor-not-allowed disabled:bg-ivory disabled:text-stone;
+  }
+  textarea.field {
+    @apply h-auto min-h-20 py-2;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-taupe;
+  }
+  .num {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+}
+
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #ece6de 0px, #f5f1ec 120px, #ece6de 240px);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
