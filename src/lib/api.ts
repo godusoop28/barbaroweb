@@ -50,7 +50,7 @@ async function refreshSession(): Promise<boolean> {
 
 function sessionExpired() {
   if (typeof window !== "undefined" && !window.location.pathname.startsWith("/sesion-expirada")) {
-    window.location.href = `/sesion-expirada?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    window.location.assign(`/sesion-expirada?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }
 }
 

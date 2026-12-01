@@ -21,7 +21,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     logout: async () => {
       await authPost("logout").catch(() => undefined);
       qc.clear();
-      window.location.href = "/login";
+      window.location.assign("/login");
     },
     refresh: () => void refetch(),
   }), [data, isLoading, perms, qc, refetch]);

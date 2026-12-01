@@ -4,15 +4,24 @@ import { cn } from "@/lib/utils";
 export function Field({ label, error, hint, required, children, className, htmlFor }: {
   label?: string; error?: string; hint?: string; required?: boolean; children: React.ReactNode; className?: string; htmlFor?: string;
 }) {
+  // Asocia la etiqueta con el control (accesibilidad y lectores de pantalla)
+  const autoId = React.useId();
+  const id = htmlFor ?? autoId;
+  const msgId = `${id}-msg`;
+  let control = children;
+  if (React.isValidElement(children)) {
+    const el = children as React.ReactElement<{ id?: string; "aria-describedby"?: string }>;
+    control = React.cloneElement(el, { id: el.props.id ?? id, "aria-describedby": error || hint ? msgId : undefined });
+  }
   return (
     <div className={cn("min-w-0", className)}>
       {label && (
-        <label className="label" htmlFor={htmlFor}>
+        <label className="label" htmlFor={React.isValidElement(children) ? ((children as React.ReactElement<{ id?: string }>).props.id ?? id) : htmlFor}>
           {label} {required && <span className="text-danger" aria-hidden>*</span>}
         </label>
       )}
-      {children}
-      {error ? <p className="mt-1 text-xs text-danger" role="alert">{error}</p> : hint ? <p className="mt-1 text-xs text-stone">{hint}</p> : null}
+      {control}
+      {error ? <p id={msgId} className="mt-1 text-xs text-danger" role="alert">{error}</p> : hint ? <p id={msgId} className="mt-1 text-xs text-stone">{hint}</p> : null}
     </div>
   );
 }

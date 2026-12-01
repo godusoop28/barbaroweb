@@ -8,7 +8,7 @@ export default function SessionExpiredPage() {
   const go = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     const next = new URLSearchParams(window.location.search).get("next");
-    window.location.href = `/login${next && next.startsWith("/") && !next.startsWith("//") ? `?next=${encodeURIComponent(next)}` : ""}`;
+    window.location.assign(`/login${next && next.startsWith("/") && !next.startsWith("//") ? `?next=${encodeURIComponent(next)}` : ""}`);
   };
   return (
     <AuthLayout title="Tu sesión expiró" subtitle="Por seguridad, la sesión se cierra después de un tiempo o cuando cambian tus permisos.">

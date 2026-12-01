@@ -24,6 +24,22 @@ function safeNext(): string {
 
 export default function LoginPage() {
   const [error, setError] = React.useState<string | null>(null);
+  const [quick, setQuick] = React.useState<boolean | null>(null);
+  const [entering, setEntering] = React.useState(false);
+  React.useEffect(() => {
+    fetch("/api/auth/quick-access").then((r) => r.json()).then((d) => setQuick(!!d.enabled)).catch(() => setQuick(false));
+  }, []);
+  const quickEnter = async () => {
+    setError(null);
+    setEntering(true);
+    const res = await fetch("/api/auth/quick-access", { method: "POST" }).catch(() => null);
+    if (!res || !res.ok) {
+      setEntering(false);
+      const data = res ? await res.json().catch(() => ({})) : {};
+      return setError((data as { detail?: string }).detail ?? "No hay conexión con el servidor. Intenta de nuevo.");
+    }
+    window.location.assign(safeNext());
+  };
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (values: Form) => {
@@ -34,8 +50,20 @@ export default function LoginPage() {
       const data = await res.json().catch(() => ({}));
       return setError(data.detail ?? "No fue posible iniciar sesión.");
     }
-    window.location.href = safeNext();
+    window.location.assign(safeNext());
   };
+
+  if (quick) {
+    return (
+      <AuthLayout title="Bienvenida" subtitle="Acceso directo al sistema administrativo.">
+        <div className="space-y-4">
+          {error && <Alert tone="danger">{error}</Alert>}
+          <Button className="w-full" size="lg" loading={entering} onClick={quickEnter}>Entrar al sistema</Button>
+          <p className="text-center text-xs text-stone">Acceso temporal sin contraseña habilitado por la administración.</p>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout title="Iniciar sesión" subtitle="Ingresa con el correo que te asignó la administración.">
