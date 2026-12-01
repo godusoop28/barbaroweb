@@ -53,12 +53,20 @@ export default function LoginPage() {
     window.location.assign(safeNext());
   };
 
+  if (quick === null) {
+    return (
+      <AuthLayout title="Bienvenida" subtitle="Conectando con el servidor…">
+        <p className="text-center text-sm text-stone">Si el servidor estuvo inactivo puede tardar hasta un minuto.</p>
+      </AuthLayout>
+    );
+  }
+
   if (quick) {
     return (
       <AuthLayout title="Bienvenida" subtitle="Acceso directo al sistema administrativo.">
         <div className="space-y-4">
           {error && <Alert tone="danger">{error}</Alert>}
-          <Button className="w-full" size="lg" loading={entering} onClick={quickEnter}>Entrar al sistema</Button>
+          <Button className="w-full" size="lg" loading={entering} onClick={quickEnter}>Entrar como administrador</Button>
           <p className="text-center text-xs text-stone">Acceso temporal sin contraseña habilitado por la administración.</p>
         </div>
       </AuthLayout>
