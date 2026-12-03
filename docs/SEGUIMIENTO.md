@@ -39,3 +39,4 @@
 - Sin costos configurados se muestra «PENDIENTE DE CONFIGURACIÓN DE COSTOS» (lista y detalle) y los costos aparecen
   como «Pendiente», nunca $0.
 - Pruebas E2E de catálogo ajustadas para buscar por código (con el catálogo cargado hay varias páginas de productos).
+- 3 dic 2026: primera tanda del catálogo cargada en Render (98 productos, sin fotografías); visible en Productos y en la pestaña «Catálogo».
