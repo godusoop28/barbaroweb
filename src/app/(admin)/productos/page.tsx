@@ -48,22 +48,22 @@ function Products() {
   });
 
   const columns: ColumnDef<ProductListItem, unknown>[] = [
-    { id: "img", header: "", cell: ({ row }) => <Thumb url={row.original.mainImage?.url} alt={row.original.name} className="h-11 w-14" />, meta: { className: "w-20" } },
+    { id: "img", header: "", cell: ({ row }) => <Thumb url={row.original.mainImage?.url} alt={row.original.baseCode} className="h-11 w-14" />, meta: { className: "w-20" } },
     { accessorKey: "baseCode", header: "Código", meta: { sortField: "baseCode" }, cell: ({ getValue }) => <span className="num font-medium">{getValue<string>()}</span> },
-    { accessorKey: "name", header: "Producto", meta: { sortField: "name" } },
     { accessorKey: "categoryName", header: "Categoría", cell: ({ getValue }) => <span className="text-stone">{getValue<string>()}</span> },
-    { id: "sizes", header: "Tamaños", cell: ({ row }) => row.original.sizesCount || "—" },
-    { id: "price", header: "Precio", cell: ({ row }) => row.original.pricingMode === "FIXED_PRICE" ? <span className="num">{money(row.original.fixedPrice)}</span> : <span className="text-xs text-stone">Según configuración</span> },
+    { id: "dims", header: "Medidas", cell: ({ row }) => <span className="text-xs text-stone">{row.original.dimensionsText ?? "—"}</span> },
+    { id: "mats", header: "Materiales", cell: ({ row }) => row.original.materialsCount || "—" },
+    { id: "price", header: "Precio (sin IVA)", cell: ({ row }) => row.original.priceReady && row.original.unitPrice != null ? <span className="num">{money(row.original.unitPrice)}</span> : <span className="text-xs text-stone">Pendiente de configuración de costos</span> },
     { id: "status", header: "Estado", cell: ({ row }) => <StatusBadge label={row.original.active ? "Activo" : "Inactivo"} tone={row.original.active ? "success" : "neutral"} /> },
   ];
 
   return (
     <>
-      <PageHeader title="Productos" description="Modelos base de muebles. Las variantes se configuran por tamaño y características."
+      <PageHeader title="Productos" description="Muebles del catálogo identificados por código, con sus materiales y medidas."
         actions={can("PRODUCTS_CREATE") && <Link href="/productos/nuevo"><Button><Plus className="h-4 w-4" />Nuevo producto</Button></Link>} />
       <div className="card">
         <FilterBar>
-          <SearchInput value={q} onChange={setQ} placeholder="Nombre, código base o código completo" className="sm:w-80" />
+          <SearchInput value={q} onChange={setQ} placeholder="Código del producto" className="sm:w-80" />
           <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="sm:w-48" aria-label="Categoría">
             <option value="">Todas las categorías</option>
             {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -95,12 +95,12 @@ function Products() {
               <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {query.data.content.map((p) => (
                   <Link key={p.id} href={`/productos/${p.id}`} className="group overflow-hidden rounded-xl border border-line bg-white transition hover:border-sand hover:shadow-sm">
-                    <Thumb url={p.mainImage?.url} alt={p.name} className="aspect-[4/3] w-full transition group-hover:opacity-95" rounded="rounded-none" />
+                    <Thumb url={p.mainImage?.url} alt={p.baseCode} className="aspect-[4/3] w-full transition group-hover:opacity-95" rounded="rounded-none" />
                     <div className="p-4">
-                      <p className="num text-xs text-stone">{p.baseCode} · {p.categoryName}</p>
-                      <p className="mt-0.5 font-serif text-lg text-coffee">{p.name}</p>
+                      <p className="text-xs text-stone">{p.categoryName}</p>
+                      <p className="num mt-0.5 font-serif text-lg text-coffee">{p.baseCode}</p>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs text-stone">{p.sizesCount ? `${p.sizesCount} tamaños` : "Tamaño único"}</span>
+                        <span className="text-xs text-stone">{p.priceReady && p.unitPrice != null ? money(p.unitPrice) : "Precio pendiente"}</span>
                         {!p.active && <StatusBadge label="Inactivo" />}
                       </div>
                     </div>

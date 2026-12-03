@@ -5,18 +5,19 @@ import { use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Copy, Download, Eye, FileStack, MoreHorizontal, Pencil, RefreshCw, Send, ShoppingBag, XCircle } from "lucide-react";
+import { CheckCircle2, Copy, FileDown, FileStack, MoreHorizontal, Pencil, RefreshCw, Ruler, Send, ShoppingBag, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { api, download } from "@/lib/api";
+import { api } from "@/lib/api";
 import { date, dateTime, money, percent } from "@/lib/format";
 import { quotationStatus } from "@/lib/labels";
-import type { QuotationDetail } from "@/types/api";
+import type { ConvertResult, QuotationDetail } from "@/types/api";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, ErrorState, KeyValue, LoadingSkeleton, StatusBadge } from "@/components/ui/feedback";
 import { ConfirmDialog, Menu, Modal } from "@/components/ui/overlay";
 import { Thumb } from "@/components/catalog/media";
 import { QuotationEditor } from "@/components/commercial/quotation-editor";
+import { PdfOptionsDialog } from "@/components/commercial/pdf-options";
 
 type Pending = { action: "ISSUE" | "SENT" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "CONVERT" | "REVISION" | "REFRESH" } | null;
 
@@ -27,8 +28,8 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
   const q = useQuery({ queryKey: ["quotation", Number(id)], queryFn: () => api<QuotationDetail>(`/quotations/${id}`) });
   const [editing, setEditing] = React.useState(false);
   const [pending, setPending] = React.useState<Pending>(null);
-  const [preview, setPreview] = React.useState<string | null>(null);
-  const [changes, setChanges] = React.useState<{ configCode: string; previousUnitPrice: number; newUnitPrice: number; message: string }[] | null>(null);
+  const [pdfOpen, setPdfOpen] = React.useState(false);
+  const [changes, setChanges] = React.useState<{ baseCode: string; previousUnitPrice: number; newUnitPrice: number; message: string }[] | null>(null);
 
   const refreshAll = (d?: QuotationDetail) => {
     if (d) qc.setQueryData(["quotation", d.id], d);
@@ -40,7 +41,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
       switch (action) {
         case "ISSUE": return api<QuotationDetail>(`/quotations/${id}/issue`, { method: "POST" });
         case "REVISION": return api<QuotationDetail>(`/quotations/${id}/revision`, { method: "POST" });
-        case "CONVERT": return api<{ orderId: number; orderFolio: string }>(`/quotations/${id}/convert-to-order`, { method: "POST" });
+        case "CONVERT": return api<ConvertResult>(`/quotations/${id}/convert-to-order`, { method: "POST" });
         case "REFRESH": return api<{ changes: typeof changes; quotation: QuotationDetail }>(`/quotations/${id}/refresh-prices`, { method: "POST" });
         default: return api<QuotationDetail>(`/quotations/${id}/status`, { method: "POST", body: { status: action, reason } });
       }
@@ -48,10 +49,12 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
     onSuccess: (res, { action }) => {
       setPending(null);
       if (action === "CONVERT") {
-        const r = res as { orderId: number; orderFolio: string };
+        const r = res as ConvertResult;
         refreshAll();
         qc.invalidateQueries({ queryKey: ["quotation", Number(id)] });
-        toast.success("Pedido creado", { description: `Folio ${r.orderFolio}` });
+        qc.invalidateQueries({ queryKey: ["orders"] });
+        if (r.alreadyConverted) toast.info("Esta cotización ya tenía pedido", { description: `Folio ` });
+        else toast.success("Pedido creado", { description: `Folio ` });
         router.push(`/pedidos/${r.orderId}`);
       } else if (action === "REVISION") {
         const d = res as QuotationDetail;
@@ -72,14 +75,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
     mutationFn: () => api<QuotationDetail>(`/quotations/${id}/duplicate`, { method: "POST" }),
     onSuccess: (d) => { refreshAll(d); toast.success("Cotización duplicada", { description: d.folio }); router.push(`/cotizaciones/${d.id}`); },
   });
-
-  const openPreview = async () => {
-    try {
-      const res = await api<Response>(`/quotations/${id}/pdf`, { raw: true, query: { download: false } });
-      const url = URL.createObjectURL(await res.blob());
-      setPreview(url);
-    } catch (e) { toast.error("No se pudo generar la vista previa", { description: (e as Error).message }); }
-  };
 
   if (q.error) return <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />;
   if (!q.data) return <LoadingSkeleton rows={10} />;
@@ -102,7 +97,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
     ACCEPTED: { title: "Marcar como aceptada", description: "El cliente aceptó la cotización. Después podrás convertirla en pedido.", label: "Aceptar" },
     REJECTED: { title: "Marcar como rechazada", description: "Opcionalmente escribe el motivo.", label: "Rechazar", danger: true },
     CANCELLED: { title: "Cancelar cotización", description: "La cotización dejará de estar vigente.", label: "Cancelar cotización", danger: true, reason: true },
-    CONVERT: { title: "Convertir en pedido", description: `Se creará un pedido por ${money(d.total)} con anticipo requerido de ${money(d.advanceRequired)}. Sólo puede hacerse una vez.`, label: "Crear pedido" },
+    CONVERT: { title: "Convertir en pedido", description: `Se creará un pedido por ${money(d.total)} con anticipo requerido de ${money(d.advanceRequired)}.${d.status === "DRAFT" ? " La cotización se emitirá y marcará como aceptada automáticamente." : ""} Sólo puede hacerse una vez.`, label: "Crear pedido" },
     REVISION: { title: "Crear revisión", description: "Se creará un borrador nuevo (folio con sufijo -R) con las mismas partidas. Al emitirlo, sustituirá a esta versión.", label: "Crear revisión" },
     REFRESH: { title: "Actualizar precios", description: "Se recalcularán todas las partidas con los precios y reglas vigentes. Verás los cambios antes de emitir.", label: "Actualizar precios" },
   };
@@ -118,9 +113,10 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
           {can("ISSUE") && <Button onClick={() => setPending({ action: "ISSUE" })}><Send className="h-4 w-4" />Emitir</Button>}
           {can("MARK_SENT") && <Button variant="outline" onClick={() => setPending({ action: "SENT" })}><Send className="h-4 w-4" />Marcar enviada</Button>}
           {can("ACCEPT") && <Button onClick={() => setPending({ action: "ACCEPTED" })}><CheckCircle2 className="h-4 w-4" />Aceptada</Button>}
-          {can("CONVERT") && <Button onClick={() => setPending({ action: "CONVERT" })}><ShoppingBag className="h-4 w-4" />Convertir en pedido</Button>}
-          <Button variant="outline" onClick={openPreview}><Eye className="h-4 w-4" />Vista previa</Button>
-          <Button variant="outline" onClick={() => download(`/quotations/${id}/pdf`, `Cotizacion_${d.folio}.pdf`).catch((e) => toast.error((e as Error).message))}><Download className="h-4 w-4" />PDF</Button>
+          {d.orderId ? (
+            <Link href={`/pedidos/${d.orderId}`}><Button><ShoppingBag className="h-4 w-4" />VER PEDIDO</Button></Link>
+          ) : can("CONVERT") && <Button onClick={() => setPending({ action: "CONVERT" })}><ShoppingBag className="h-4 w-4" />CONVERTIR EN PEDIDO</Button>}
+          <Button variant="outline" onClick={() => setPdfOpen(true)}><FileDown className="h-4 w-4" />PDF</Button>
           <Menu trigger={<Button variant="outline" size="icon" aria-label="Más acciones"><MoreHorizontal className="h-4 w-4" /></Button>} items={[
             ...(can("REFRESH_PRICES") ? [{ label: "Actualizar precios", icon: <RefreshCw className="h-4 w-4" />, onSelect: () => setPending({ action: "REFRESH" }) }] : []),
             ...(can("REVISION") ? [{ label: "Crear revisión", icon: <FileStack className="h-4 w-4" />, onSelect: () => setPending({ action: "REVISION" }) }] : []),
@@ -140,12 +136,15 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
             <ul className="divide-y divide-line">
               {d.items.map((i, idx) => (
                 <li key={i.id} className="grid gap-4 p-5 sm:grid-cols-[88px_minmax(0,1fr)_auto]">
-                  <Thumb url={i.imageUrl} alt={i.productName} className="h-20 w-[88px]" />
+                  <Thumb url={i.imageUrl} alt={i.baseCode} className="h-20 w-[88px]" />
                   <div className="min-w-0">
-                    <p className="font-medium">{idx + 1}. {i.productName} <span className="text-xs font-normal text-stone">· {i.categoryName}</span></p>
-                    <p className="num text-xs text-taupe">{i.configCode}</p>
-                    <p className="mt-1 text-[13px] text-stone">{[i.sizeName && `Tamaño: ${i.sizeName}`, ...i.options.map((o) => `${o.attributeName}: ${o.optionName}`)].filter(Boolean).join(" · ")}</p>
-                    {i.dimensionsText && <p className="text-xs text-stone">Medidas: {i.dimensionsText}</p>}
+                    <p className="font-medium"><span className="num">{idx + 1}. {i.baseCode}</span> <span className="text-xs font-normal text-stone">· {i.categoryName}</span></p>
+                    {i.description && <p className="mt-1 text-[13px] text-stone">{i.description}</p>}
+                    {(i.custom?.requestedDimensionsText ?? i.dimensionsText) && <p className="text-xs text-stone">Medidas: {i.custom?.requestedDimensionsText ?? i.dimensionsText}</p>}
+                    {i.customDimensions && i.custom && <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial · original {i.custom.originalDimensionsText}</p>}
+                    {i.materialsText && <p className="text-xs text-stone">Materiales: {i.materialsText}</p>}
+                    {i.manufacturingTimeText && <p className="text-xs text-stone">Fabricación: {i.manufacturingTimeText}</p>}
+                    {i.custom?.adjustedCost != null && <p className="text-xs text-taupe">Costo de referencia {money(i.custom.referenceCost)} → ajustado {money(i.custom.adjustedCost)} (factor {i.custom.factor})</p>}
                     {i.pricingSteps && i.unitCost != null && (
                       <details className="mt-2 text-xs">
                         <summary className="cursor-pointer text-taupe">Costo interno: {money(i.unitCost)} por pieza</summary>
@@ -177,7 +176,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
               {d.freightAmount > 0 && <Row label="Flete" value={money(d.freightAmount)} />}
               {d.packagingAmount > 0 && <Row label="Embalaje" value={money(d.packagingAmount)} />}
               <Row label="Base de IVA" value={money(d.taxBase)} muted />
-              <Row label={`IVA ${percent(d.taxRate)}`} value={money(d.taxAmount)} />
+              {d.applyTax ? <Row label={`IVA ${percent(d.taxRate)}`} value={money(d.taxAmount)} /> : <Row label="IVA" value="Sin IVA" muted />}
               <div className="flex justify-between border-t border-line pt-2 text-lg font-semibold text-coffee"><dt>Total</dt><dd className="num">{money(d.total)}</dd></div>
               <Row label={`Anticipo requerido (${percent(d.advancePercent)})`} value={money(d.advanceRequired)} />
               <Row label="Saldo posterior" value={money(d.balanceAfterAdvance)} />
@@ -187,7 +186,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
           <Card title="Datos">
             <dl className="grid gap-3 p-5">
               <KeyValue label="Cliente" value={<Link href={`/clientes/${d.customer.id}`} className="text-coffee underline-offset-2 hover:underline">{d.customer.name}</Link>} />
-              <KeyValue label="Contacto" value={[d.customer.phone, d.customer.email].filter(Boolean).join(" · ") || "—"} />
+              <KeyValue label="Contacto" value={[d.customer.whatsapp && `WhatsApp ${d.customer.whatsapp}`, d.customer.email].filter(Boolean).join(" · ") || "—"} />
               <KeyValue label="Entrega" value={d.deliveryAddress} />
               <KeyValue label="Responsable" value={d.responsibleName} />
               {d.issuedAt && <KeyValue label="Emitida" value={dateTime(d.issuedAt)} />}
@@ -215,12 +214,11 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
         <ConfirmDialog open={!!pending} onOpenChange={(v) => !v && setPending(null)} title={c.title} description={c.description} confirmLabel={c.label} danger={c.danger}
           requireReason={c.reason} loading={act.isPending} onConfirm={(reason) => act.mutate({ action: pending!.action, reason })} />
       )}
-      <Modal open={!!preview} onOpenChange={(v) => { if (!v && preview) { URL.revokeObjectURL(preview); setPreview(null); } }} title={`Vista previa · ${d.folio}`} size="xl">
-        {preview && <iframe src={preview} title="Vista previa de la cotización" className="h-[72vh] w-full rounded-lg border border-line" />}
-      </Modal>
+      <PdfOptionsDialog open={pdfOpen} onOpenChange={setPdfOpen} kind="quotations" id={d.id} folio={d.folio} options={d.pdfOptions ?? {}}
+        onSaved={(o) => qc.setQueryData(["quotation", d.id], { ...d, pdfOptions: o })} />
       <Modal open={changes !== null} onOpenChange={(v) => !v && setChanges(null)} title="Resultado de la actualización" footer={<Button onClick={() => setChanges(null)}>Entendido</Button>}>
         {!changes?.length ? <p className="text-sm">Ningún precio cambió.</p> : (
-          <ul className="space-y-2 text-sm">{changes.map((ch, i) => <li key={i} className="flex justify-between gap-3"><span className="num">{ch.configCode}</span><span className="num">{money(ch.previousUnitPrice)} → <b>{money(ch.newUnitPrice)}</b></span></li>)}</ul>
+          <ul className="space-y-2 text-sm">{changes.map((ch, i) => <li key={i} className="flex justify-between gap-3"><span className="num">{ch.baseCode}</span><span className="num">{money(ch.previousUnitPrice)} → <b>{money(ch.newUnitPrice)}</b></span></li>)}</ul>
         )}
       </Modal>
     </>

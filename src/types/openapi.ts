@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quotations/{id}/pdf-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guardar los elementos visibles del PDF de la cotización */
+        put: operations["pdfOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{id}/suppliers": {
         parameters: {
             query?: never;
@@ -36,7 +53,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/products/{id}/sizes": {
+    "/api/v1/orders/{id}/pdf-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -44,77 +61,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Definir tamaños comerciales */
-        put: operations["sizes"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}/consumptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Consumos de material por característica y tamaño */
-        put: operations["consumptions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}/constraints": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Combinaciones no permitidas */
-        put: operations["constraints"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}/components": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Desglose del costo base por componentes */
-        put: operations["components"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}/attributes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Datos para el configurador: tamaños, características y opciones activas */
-        get: operations["configurator"];
-        /** Características y opciones permitidas del producto */
-        put: operations["attributes"];
+        /** Guardar los elementos visibles del PDF del pedido */
+        put: operations["pdfOptions_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -259,6 +207,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quotations/{id}/pdf-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vista previa del PDF con opciones sin guardarlas */
+        post: operations["pdfPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quotations/{id}/issue": {
         parameters: {
             query?: never;
@@ -301,7 +266,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Convertir una cotización aceptada en pedido (una sola vez) */
+        /** CONVERTIR EN PEDIDO: realiza las transiciones necesarias y crea el pedido una sola vez (idempotente) */
         post: operations["convert"];
         delete?: never;
         options?: never;
@@ -316,27 +281,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Buscar productos por nombre, código base o de configuración, categoría, material, proveedor y estado */
+        /** Listar productos por código, categoría, material o proveedor */
         get: operations["list_3"];
         put?: never;
         post: operations["create_3"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}/pricing-overrides": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["overrides"];
-        put?: never;
-        /** Definir precio o costo especial para una configuración exacta */
-        post: operations["createOverride"];
         delete?: never;
         options?: never;
         head?: never;
@@ -352,7 +300,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Asociar una fotografía previamente subida (POST /files/upload) */
         post: operations["addImage"];
         delete?: never;
         options?: never;
@@ -376,23 +323,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/pricing/validate-configuration": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validar una configuración (opciones, combinaciones y reglas) */
-        post: operations["validate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/pricing/rules": {
         parameters: {
             query?: never;
@@ -402,8 +332,25 @@ export interface paths {
         };
         get: operations["rules"];
         put?: never;
-        /** Crear regla de precio (se rechazan reglas ambiguas) */
+        /** Crear regla de precio de un material (una activa por material y alcance) */
         post: operations["createRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/composition-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vista previa del costo de una composición de materiales (ficha de producto) */
+        post: operations["preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -419,8 +366,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Calcular precio de una configuración (desglose de costos sólo con COSTS_VIEW) */
+        /** Calcular el precio de un producto, con medidas originales o personalizadas (costos sólo con COSTS_VIEW) */
         post: operations["calculate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/calculate-custom-dimensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Estimar el precio por cambio de medidas (regla de tres sobre el costo de referencia) */
+        post: operations["calculateCustom"];
         delete?: never;
         options?: never;
         head?: never;
@@ -512,6 +476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{id}/pdf-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pdfPreview_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{id}/customer-payments": {
         parameters: {
             query?: never;
@@ -536,7 +516,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar materiales (el precio sólo se incluye con permiso de costos) */
+        /** Listar materiales (precios sólo con permiso de costos) */
         get: operations["list_4"];
         put?: never;
         post: operations["create_4"];
@@ -553,61 +533,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tipos de material con sus rangos comerciales */
+        /** Tipos de material (Madera, Tela estándar, Tela premium, Piel...) */
         get: operations["types"];
         put?: never;
         post: operations["createType"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/material-types/{id}/grades": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Agregar rango comercial (ej. Premium) a un tipo de material */
-        post: operations["createGrade"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validar archivo y mostrar vista previa (no guarda registros) */
-        post: operations["preview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirmar y ejecutar una importación previamente revisada */
-        post: operations["confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -638,10 +567,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Buscar por nombre, teléfono, correo o folio relacionado */
+        /** Buscar por nombre, WhatsApp, correo o folio relacionado */
         get: operations["list_5"];
         put?: never;
         post: operations["create_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Alta rápida de cliente desde la cotización (sólo nombre) */
+        post: operations["quick"];
         delete?: never;
         options?: never;
         head?: never;
@@ -716,6 +662,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/quick-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Indica si el acceso directo temporal está habilitado */
+        get: operations["quickAccessStatus"];
+        put?: never;
+        /** Acceso directo temporal sin contraseña (sólo si QUICK_ACCESS_ENABLED=true) */
+        post: operations["quickAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -778,38 +742,6 @@ export interface paths {
         put?: never;
         /** Cambiar contraseña propia (devuelve una nueva sesión) */
         post: operations["change"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attributes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_7"];
-        put?: never;
-        post: operations["create_7"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attributes/{id}/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["options"];
-        put?: never;
-        post: operations["createOption"];
         delete?: never;
         options?: never;
         head?: never;
@@ -972,13 +904,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Detalle del producto (costos sólo con COSTS_VIEW) */
         get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /** Editar producto y su composición de materiales */
         patch: operations["update_3"];
         trace?: never;
     };
@@ -1112,22 +1044,6 @@ export interface paths {
         patch: operations["updateType"];
         trace?: never;
     };
-    "/api/v1/material-grades/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["updateGrade"];
-        trace?: never;
-    };
     "/api/v1/customers/{id}": {
         parameters: {
             query?: never;
@@ -1212,38 +1128,6 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
-    "/api/v1/attributes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_8"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["update_8"];
-        trace?: never;
-    };
-    "/api/v1/attribute-options/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["updateOption"];
-        trace?: never;
-    };
     "/api/v1/suppliers/{id}/products": {
         parameters: {
             query?: never;
@@ -1325,23 +1209,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/products/{id}/variants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Configuraciones ya utilizadas (generadas bajo demanda) */
-        get: operations["variants"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/products/next-code": {
         parameters: {
             query?: never;
@@ -1349,25 +1216,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Siguiente código base sugerido para una categoría */
+        /** Siguiente código sugerido para la categoría */
         get: operations["nextCode"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Interpretar un código base o completo (ej. SOF-001-3P-NOG-PRE) */
-        get: operations["lookup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1475,6 +1325,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/customer-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anticipos y pagos: anticipo pagado, saldo e historial con acumulados por pedido */
+        get: operations["ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders": {
         parameters: {
             query?: never;
@@ -1482,7 +1349,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1491,80 +1358,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/imports": {
+    "/api/v1/orders/{id}/pdf": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_9"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/{id}/errors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["errors"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/{id}/errors/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Descargar reporte de errores en Excel */
-        get: operations["errorReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/templates/{type}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Descargar plantilla Excel */
-        get: operations["template"];
+        /** PDF del pedido con pagado y saldo (sin costos) */
+        get: operations["pdf_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1581,7 +1383,7 @@ export interface paths {
             cookie?: never;
         };
         /** Metadatos del archivo */
-        get: operations["get_10"];
+        get: operations["get_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1746,26 +1548,10 @@ export interface paths {
             cookie?: never;
         };
         /** Consultar bitácora de operaciones */
-        get: operations["list_10"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}/pricing-overrides/{overrideId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deactivateOverride"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1794,6 +1580,162 @@ export interface components {
             notes?: string;
             primary?: boolean;
         };
+        PdfOptions: {
+            logo?: boolean;
+            whatsapp?: boolean;
+            photos?: boolean;
+            category?: boolean;
+            measures?: boolean;
+            materials?: boolean;
+            manufacturingTime?: boolean;
+            freight?: boolean;
+            packaging?: boolean;
+            conditions?: boolean;
+            notes?: boolean;
+            paymentHistory?: boolean;
+            paymentDetails?: boolean;
+        };
+        CustomLineDto: {
+            unit?: string;
+            referenceDimension?: string;
+            originalMeasure?: number;
+            requestedMeasure?: number;
+            requestedLength?: number;
+            requestedWidth?: number;
+            requestedHeight?: number;
+            requestedDiameter?: number;
+            originalDimensionsText?: string;
+            requestedDimensionsText?: string;
+            factor?: number;
+            method?: string;
+            referenceCostSource?: string;
+            referenceCost?: number;
+            adjustedCost?: number;
+            /** Format: date-time */
+            calculatedAt?: string;
+        };
+        CustomerRef: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            whatsapp?: string;
+            email?: string;
+        };
+        ItemDto: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            sortOrder?: number;
+            /** Format: int64 */
+            productId?: number;
+            categoryName?: string;
+            baseCode?: string;
+            /** Format: int64 */
+            imageFileId?: number;
+            imageUrl?: string;
+            description?: string;
+            dimensionsText?: string;
+            materialsText?: string;
+            manufacturingTimeText?: string;
+            customDimensions?: boolean;
+            custom?: components["schemas"]["CustomLineDto"];
+            /** Format: int32 */
+            quantity?: number;
+            unitPrice?: number;
+            discountType?: string;
+            discountValue?: number;
+            discountAmount?: number;
+            grossAmount?: number;
+            netAmount?: number;
+            separateFreight?: number;
+            separatePackaging?: number;
+            unitCost?: number;
+            totalCost?: number;
+            pricingSteps?: components["schemas"]["Step"][];
+        };
+        QuotationDetail: {
+            /** Format: int64 */
+            id?: number;
+            folio?: string;
+            /** Format: int64 */
+            rootId?: number;
+            /** Format: int64 */
+            revisionOfId?: number;
+            /** Format: int32 */
+            revisionNumber?: number;
+            customer?: components["schemas"]["CustomerRef"];
+            status?: string;
+            /** Format: date */
+            quoteDate?: string;
+            /** Format: date */
+            validUntil?: string;
+            /** Format: int64 */
+            responsibleId?: number;
+            responsibleName?: string;
+            deliveryAddress?: string;
+            notes?: string;
+            terms?: components["schemas"]["TermSnapshot"][];
+            currency?: string;
+            applyTax?: boolean;
+            taxRate?: number;
+            advancePercent?: number;
+            generalDiscountType?: string;
+            generalDiscountValue?: number;
+            freightAmount?: number;
+            packagingAmount?: number;
+            productsSubtotal?: number;
+            lineDiscountsTotal?: number;
+            generalDiscountAmount?: number;
+            taxBase?: number;
+            taxAmount?: number;
+            total?: number;
+            advanceRequired?: number;
+            balanceAfterAdvance?: number;
+            totalCost?: number;
+            estimatedProfit?: number;
+            items?: components["schemas"]["ItemDto"][];
+            /** Format: int64 */
+            orderId?: number;
+            orderFolio?: string;
+            revisions?: components["schemas"]["RevisionRef"][];
+            allowedActions?: string[];
+            pdfOptions?: components["schemas"]["PdfOptions"];
+            /** Format: date-time */
+            issuedAt?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: date-time */
+            rejectedAt?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            statusReason?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        RevisionRef: {
+            /** Format: int64 */
+            id?: number;
+            folio?: string;
+            /** Format: int32 */
+            revisionNumber?: number;
+            status?: string;
+        };
+        Step: {
+            kind?: string;
+            label?: string;
+            detail?: string;
+            amount?: number;
+        };
+        TermSnapshot: {
+            title?: string;
+            body?: string;
+        };
         SupplierItem: {
             /** Format: int64 */
             supplierId: number;
@@ -1805,55 +1747,18 @@ export interface components {
         SuppliersRequest: {
             suppliers: components["schemas"]["SupplierItem"][];
         };
-        AllowedOptionDto: {
-            /** Format: int64 */
-            optionId?: number;
-            code?: string;
-            name?: string;
-            active?: boolean;
-            optionActive?: boolean;
-            colorHex?: string;
-            image?: components["schemas"]["FileDto"];
-            materialName?: string;
-            gradeName?: string;
-        };
-        ComponentDto: {
-            /** Format: int64 */
-            id?: number;
-            componentType?: string;
-            name?: string;
-            cost?: number;
-        };
-        ConstraintDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            optionAId?: number;
-            optionAName?: string;
-            /** Format: int64 */
-            optionBId?: number;
-            optionBName?: string;
-            /** Format: int64 */
-            sizeId?: number;
-            sizeName?: string;
-            reason?: string;
-        };
-        ConsumptionDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            sizeId?: number;
-            sizeName?: string;
-            /** Format: int64 */
-            attributeId?: number;
-            attributeName?: string;
-            quantity?: number;
-            unitCode?: string;
-            includedInBase?: boolean;
-            /** Format: int64 */
-            standardOptionId?: number;
-            standardOptionName?: string;
-            notes?: string;
+        CustomDimensionsConfig: {
+            enabled?: boolean;
+            /** @enum {string} */
+            referenceDimension?: "LENGTH" | "WIDTH" | "HEIGHT" | "DIAMETER";
+            originalMeasure?: number;
+            /** @enum {string} */
+            adjustmentMethod?: "PROPORTIONAL" | "BY_COMPONENTS";
+            /** @enum {string} */
+            referenceCostSource?: "MATERIALS" | "SUPPLIER";
+            supplierReferenceCost?: number;
+            minMeasure?: number;
+            maxMeasure?: number;
         };
         FileDto: {
             /** Format: int64 */
@@ -1878,64 +1783,64 @@ export interface components {
             sortOrder?: number;
             caption?: string;
         };
-        ProductAttributeDto: {
+        Issue: {
+            code?: string;
+            message?: string;
             /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            attributeId?: number;
-            attributeName?: string;
-            attributeCode?: string;
-            required?: boolean;
-            /** Format: int64 */
-            defaultOptionId?: number;
-            /** Format: int32 */
-            sortOrder?: number;
-            affectsPrice?: boolean;
-            attributeActive?: boolean;
-            options?: components["schemas"]["AllowedOptionDto"][];
+            materialId?: number;
+        };
+        LegacyReference: {
+            name?: string;
+            baseCost?: number;
+            fixedPrice?: number;
+        };
+        PricingSummary: {
+            valid?: boolean;
+            errors?: components["schemas"]["Issue"][];
+            unitPrice?: number;
+            materialsCost?: number;
+            manufacturingCost?: number;
+            totalCost?: number;
+            markupStrategy?: string;
+            markupPercent?: number;
         };
         ProductDetail: {
             /** Format: int64 */
             id?: number;
             baseCode?: string;
-            name?: string;
             /** Format: int64 */
             categoryId?: number;
             categoryName?: string;
             categoryCode?: string;
-            description?: string;
-            commercialDescription?: string;
             active?: boolean;
             /** Format: int32 */
-            manufacturingDays?: number;
+            manufacturingTimeValue?: number;
+            /** Format: int32 */
+            manufacturingTimeMax?: number;
+            /** @enum {string} */
+            manufacturingTimeUnit?: "DAYS" | "WEEKS" | "MONTHS";
+            manufacturingTimeText?: string;
             internalNotes?: string;
             dimensionUnit?: string;
             length?: number;
             width?: number;
             height?: number;
-            depth?: number;
             diameter?: number;
             specialDimensions?: string;
             dimensionsText?: string;
-            pricingMode?: string;
-            fixedPrice?: number;
-            baseCost?: number;
             markupStrategy?: string;
             markupPercent?: number;
             packagingCost?: number;
             packagingMode?: string;
             freightCost?: number;
             freightMode?: string;
-            specialCost?: number;
-            specialCostNotes?: string;
+            customDimensions?: components["schemas"]["CustomDimensionsConfig"];
+            materials?: components["schemas"]["ProductMaterialDto"][];
             images?: components["schemas"]["ImageDto"][];
-            sizes?: components["schemas"]["SizeDto"][];
-            components?: components["schemas"]["ComponentDto"][];
-            attributes?: components["schemas"]["ProductAttributeDto"][];
-            consumptions?: components["schemas"]["ConsumptionDto"][];
-            constraints?: components["schemas"]["ConstraintDto"][];
             suppliers?: components["schemas"]["SupplierLinkDto"][];
+            pricing?: components["schemas"]["PricingSummary"];
             setupWarnings?: string[];
+            legacy?: components["schemas"]["LegacyReference"];
             costsVisible?: boolean;
             /** Format: date-time */
             createdAt?: string;
@@ -1946,22 +1851,25 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        SizeDto: {
+        ProductMaterialDto: {
             /** Format: int64 */
             id?: number;
-            code?: string;
+            /** Format: int64 */
+            materialId?: number;
             name?: string;
-            baseCost?: number;
-            fixedPrice?: number;
-            length?: number;
-            width?: number;
-            height?: number;
-            depth?: number;
-            diameter?: number;
-            /** Format: int32 */
-            sortOrder?: number;
-            active?: boolean;
-            dimensionsText?: string;
+            /** Format: int64 */
+            materialTypeId?: number;
+            materialTypeName?: string;
+            unitCode?: string;
+            quantity?: number;
+            /** @enum {string} */
+            scaling?: "LINEAR" | "AREA" | "FIXED";
+            materialActive?: boolean;
+            priceStatus?: string;
+            unitPrice?: number;
+            amount?: number;
+            ruleSummary?: string;
+            image?: components["schemas"]["FileDto"];
         };
         SupplierLinkDto: {
             /** Format: int64 */
@@ -1972,73 +1880,112 @@ export interface components {
             leadTimeDays?: number;
             notes?: string;
         };
-        SizeItem: {
+        AssignmentDto: {
             /** Format: int64 */
             id?: number;
-            code: string;
-            name: string;
-            baseCost?: number;
-            fixedPrice?: number;
-            length?: number;
-            width?: number;
-            height?: number;
-            depth?: number;
-            diameter?: number;
-            active?: boolean;
+            /** Format: int64 */
+            supplierId?: number;
+            supplierName?: string;
+            description?: string;
+            agreedCost?: number;
+            advanceRequired?: number;
+            totalPaid?: number;
+            balance?: number;
+            advancePending?: number;
+            /** Format: date */
+            estimatedDelivery?: string;
+            conditions?: string;
+            status?: string;
+            itemIds?: number[];
+            /** Format: int64 */
+            version?: number;
         };
-        SizesRequest: {
-            sizes: components["schemas"]["SizeItem"][];
+        HistoryEntry: {
+            /** Format: date-time */
+            at?: string;
+            userEmail?: string;
+            action?: string;
+            description?: string;
         };
-        ConsumptionItem: {
+        OrderDetail: {
             /** Format: int64 */
-            sizeId?: number;
+            id?: number;
+            folio?: string;
             /** Format: int64 */
-            attributeId: number;
-            quantity: number;
-            unitCode: string;
-            includedInBase?: boolean;
+            quotationId?: number;
+            quotationFolio?: string;
             /** Format: int64 */
-            standardOptionId?: number;
+            customerId?: number;
+            customerName?: string;
+            customerWhatsapp?: string;
+            customerEmail?: string;
+            status?: string;
+            financialStatus?: string;
+            /** Format: date */
+            estimatedDelivery?: string;
+            deliveryAddress?: string;
             notes?: string;
-        };
-        ConsumptionsRequest: {
-            consumptions: components["schemas"]["ConsumptionItem"][];
-        };
-        ConstraintItem: {
+            quotationNotes?: string;
+            currency?: string;
+            productsSubtotal?: number;
+            discountAmount?: number;
+            freightAmount?: number;
+            packagingAmount?: number;
+            subtotal?: number;
+            applyTax?: boolean;
+            taxRate?: number;
+            taxAmount?: number;
+            total?: number;
+            advancePercent?: number;
+            advanceRequired?: number;
+            totalPaid?: number;
+            balance?: number;
+            advancePending?: number;
+            estimatedCost?: number;
+            suppliersAgreedTotal?: number;
+            suppliersPaidTotal?: number;
+            suppliersBalance?: number;
+            estimatedProfit?: number;
+            items?: components["schemas"]["OrderItemDto"][];
+            suppliers?: components["schemas"]["AssignmentDto"][];
+            terms?: components["schemas"]["TermSnapshot"][];
+            pdfOptions?: components["schemas"]["PdfOptions"];
+            allowedStatuses?: string[];
+            history?: components["schemas"]["HistoryEntry"][];
+            /** Format: date-time */
+            confirmedAt?: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelReason?: string;
+            /** Format: date-time */
+            createdAt?: string;
             /** Format: int64 */
-            optionAId: number;
+            version?: number;
+        };
+        OrderItemDto: {
             /** Format: int64 */
-            optionBId?: number;
+            id?: number;
             /** Format: int64 */
-            sizeId?: number;
-            reason: string;
-        };
-        ConstraintsRequest: {
-            constraints: components["schemas"]["ConstraintItem"][];
-        };
-        ComponentItem: {
-            componentType: string;
-            name: string;
-            cost: number;
-        };
-        ComponentsRequest: {
-            components: components["schemas"]["ComponentItem"][];
-        };
-        AllowedOptionItem: {
-            /** Format: int64 */
-            optionId: number;
-            active?: boolean;
-        };
-        AttributeItem: {
-            /** Format: int64 */
-            attributeId: number;
-            required?: boolean;
-            /** Format: int64 */
-            defaultOptionId?: number;
-            options: components["schemas"]["AllowedOptionItem"][];
-        };
-        AttributesRequest: {
-            attributes: components["schemas"]["AttributeItem"][];
+            productId?: number;
+            categoryName?: string;
+            baseCode?: string;
+            description?: string;
+            optionsText?: string;
+            dimensionsText?: string;
+            materialsText?: string;
+            manufacturingTimeText?: string;
+            imageUrl?: string;
+            customDimensions?: boolean;
+            custom?: components["schemas"]["CustomLineDto"];
+            /** Format: int32 */
+            quantity?: number;
+            unitPrice?: number;
+            grossAmount?: number;
+            discountAmount?: number;
+            netAmount?: number;
+            unitCost?: number;
         };
         CreateUserRequest: {
             /** Format: email */
@@ -2139,18 +2086,23 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        CustomDimensionsRequest: {
+            unit?: string;
+            length?: number;
+            width?: number;
+            height?: number;
+            diameter?: number;
+        };
         ItemRequest: {
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
             productId: number;
-            /** Format: int64 */
-            sizeId?: number;
-            selections?: components["schemas"]["SelectionRequest"][];
             /** Format: int32 */
             quantity: number;
             discountType?: string;
             discountValue?: number;
+            customDimensions?: components["schemas"]["CustomDimensionsRequest"];
             description?: string;
         };
         QuotationRequest: {
@@ -2160,154 +2112,13 @@ export interface components {
             validUntil?: string;
             deliveryAddress?: string;
             notes?: string;
-            taxRate?: number;
+            applyTax?: boolean;
             advancePercent?: number;
             generalDiscountType?: string;
             generalDiscountValue?: number;
-            freightAmount?: number;
-            packagingAmount?: number;
             items?: components["schemas"]["ItemRequest"][];
             /** Format: int64 */
             version?: number;
-        };
-        SelectionRequest: {
-            /** Format: int64 */
-            attributeId: number;
-            /** Format: int64 */
-            optionId?: number;
-        };
-        CustomerRef: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            phone?: string;
-            email?: string;
-        };
-        ItemDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int32 */
-            sortOrder?: number;
-            /** Format: int64 */
-            productId?: number;
-            productName?: string;
-            categoryName?: string;
-            baseCode?: string;
-            configCode?: string;
-            /** Format: int64 */
-            imageFileId?: number;
-            imageUrl?: string;
-            description?: string;
-            dimensionsText?: string;
-            /** Format: int64 */
-            sizeId?: number;
-            sizeName?: string;
-            options?: components["schemas"]["ItemOptionDto"][];
-            /** Format: int32 */
-            quantity?: number;
-            unitPrice?: number;
-            discountType?: string;
-            discountValue?: number;
-            discountAmount?: number;
-            grossAmount?: number;
-            netAmount?: number;
-            separateFreight?: number;
-            separatePackaging?: number;
-            unitCost?: number;
-            totalCost?: number;
-            pricingSteps?: components["schemas"]["Step"][];
-        };
-        ItemOptionDto: {
-            /** Format: int64 */
-            attributeId?: number;
-            /** Format: int64 */
-            optionId?: number;
-            attributeName?: string;
-            optionName?: string;
-            optionCode?: string;
-        };
-        QuotationDetail: {
-            /** Format: int64 */
-            id?: number;
-            folio?: string;
-            /** Format: int64 */
-            rootId?: number;
-            /** Format: int64 */
-            revisionOfId?: number;
-            /** Format: int32 */
-            revisionNumber?: number;
-            customer?: components["schemas"]["CustomerRef"];
-            status?: string;
-            /** Format: date */
-            quoteDate?: string;
-            /** Format: date */
-            validUntil?: string;
-            /** Format: int64 */
-            responsibleId?: number;
-            responsibleName?: string;
-            deliveryAddress?: string;
-            notes?: string;
-            terms?: components["schemas"]["TermSnapshot"][];
-            currency?: string;
-            taxRate?: number;
-            advancePercent?: number;
-            generalDiscountType?: string;
-            generalDiscountValue?: number;
-            freightAmount?: number;
-            packagingAmount?: number;
-            productsSubtotal?: number;
-            lineDiscountsTotal?: number;
-            generalDiscountAmount?: number;
-            taxBase?: number;
-            taxAmount?: number;
-            total?: number;
-            advanceRequired?: number;
-            balanceAfterAdvance?: number;
-            totalCost?: number;
-            estimatedProfit?: number;
-            suggestedFreight?: number;
-            suggestedPackaging?: number;
-            items?: components["schemas"]["ItemDto"][];
-            /** Format: int64 */
-            orderId?: number;
-            orderFolio?: string;
-            revisions?: components["schemas"]["RevisionRef"][];
-            allowedActions?: string[];
-            /** Format: date-time */
-            issuedAt?: string;
-            /** Format: date-time */
-            sentAt?: string;
-            /** Format: date-time */
-            acceptedAt?: string;
-            /** Format: date-time */
-            rejectedAt?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            statusReason?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            version?: number;
-        };
-        RevisionRef: {
-            /** Format: int64 */
-            id?: number;
-            folio?: string;
-            /** Format: int32 */
-            revisionNumber?: number;
-            status?: string;
-        };
-        Step: {
-            kind?: string;
-            label?: string;
-            detail?: string;
-            amount?: number;
-        };
-        TermSnapshot: {
-            title?: string;
-            body?: string;
         };
         StatusRequest: {
             status: string;
@@ -2316,7 +2127,7 @@ export interface components {
         PriceChange: {
             /** Format: int64 */
             itemId?: number;
-            configCode?: string;
+            baseCode?: string;
             previousUnitPrice?: number;
             newUnitPrice?: number;
             message?: string;
@@ -2329,69 +2140,52 @@ export interface components {
             /** Format: int64 */
             orderId?: number;
             orderFolio?: string;
+            alreadyConverted?: boolean;
+        };
+        MaterialItem: {
+            /** Format: int64 */
+            materialId: number;
+            quantity: number;
+            /** @enum {string} */
+            scaling?: "LINEAR" | "AREA" | "FIXED";
         };
         ProductRequest: {
-            name: string;
             baseCode?: string;
             /** Format: int64 */
             categoryId: number;
-            description?: string;
-            commercialDescription?: string;
+            active?: boolean;
             /** Format: int32 */
-            manufacturingDays?: number;
+            manufacturingTimeValue?: number;
+            /** Format: int32 */
+            manufacturingTimeMax?: number;
+            /** @enum {string} */
+            manufacturingTimeUnit?: "DAYS" | "WEEKS" | "MONTHS";
             internalNotes?: string;
             dimensionUnit?: string;
             length?: number;
             width?: number;
             height?: number;
-            depth?: number;
             diameter?: number;
             specialDimensions?: string;
-            pricingMode?: string;
-            baseCost?: number;
-            fixedPrice?: number;
             markupStrategy?: string;
             markupPercent?: number;
             packagingCost?: number;
             packagingMode?: string;
             freightCost?: number;
             freightMode?: string;
-            specialCost?: number;
-            specialCostNotes?: string;
+            customDimensionsEnabled?: boolean;
+            /** @enum {string} */
+            referenceDimension?: "LENGTH" | "WIDTH" | "HEIGHT" | "DIAMETER";
+            /** @enum {string} */
+            adjustmentMethod?: "PROPORTIONAL" | "BY_COMPONENTS";
+            /** @enum {string} */
+            referenceCostSource?: "MATERIALS" | "SUPPLIER";
+            supplierReferenceCost?: number;
+            customMinMeasure?: number;
+            customMaxMeasure?: number;
+            materials?: components["schemas"]["MaterialItem"][];
             /** Format: int64 */
             version?: number;
-        };
-        CalculateRequest: {
-            /** Format: int64 */
-            productId: number;
-            /** Format: int64 */
-            sizeId?: number;
-            selections?: components["schemas"]["SelectionRequest"][];
-            /** Format: int32 */
-            quantity?: number;
-            /** @enum {string} */
-            discountType?: "PERCENT" | "AMOUNT";
-            discountValue?: number;
-        };
-        OverrideRequest: {
-            configuration: components["schemas"]["CalculateRequest"];
-            /** @enum {string} */
-            priceType: "SALE_PRICE" | "COST";
-            amount: number;
-            reason: string;
-        };
-        OverrideDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            productId?: number;
-            configCode?: string;
-            priceType?: string;
-            amount?: number;
-            reason?: string;
-            active?: boolean;
-            /** Format: date-time */
-            createdAt?: string;
         };
         ImageRequest: {
             /** Format: int64 */
@@ -2400,15 +2194,119 @@ export interface components {
             caption?: string;
         };
         DuplicateRequest: {
-            name?: string;
             baseCode?: string;
         };
-        CostDetail: {
+        RuleRequest: {
+            name: string;
+            description?: string;
+            /** Format: int64 */
+            materialId: number;
+            /** Format: int64 */
+            productId?: number;
             /** @enum {string} */
-            pricingMode?: "COST_PLUS" | "FIXED_PRICE";
-            baseCost?: number;
-            substitutions?: number;
-            increments?: number;
+            ruleType: "UNIT_PRICE" | "PERCENTAGE" | "FIXED_AMOUNT" | "PER_UNIT" | "NO_CHANGE" | "PERCENT_OF_UNIT_PRICE" | "MATERIAL_SUBSTITUTION" | "REPLACE_COMPONENT";
+            /** @enum {string} */
+            baseType?: "MATERIAL_UNIT_PRICE" | "REFERENCE_PRICE" | "CONSUMED_QUANTITY" | "NONE" | "BASE_COST" | "COMPONENT";
+            value: number;
+            referencePrice?: number;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
+        RuleDto: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            description?: string;
+            /** @enum {string} */
+            targetType?: "MATERIAL" | "OPTION" | "GRADE";
+            /** Format: int64 */
+            materialId?: number;
+            materialName?: string;
+            materialTypeName?: string;
+            materialUnitCode?: string;
+            materialUnitPrice?: number;
+            /** Format: int64 */
+            productId?: number;
+            productCode?: string;
+            /** @enum {string} */
+            ruleType?: "UNIT_PRICE" | "PERCENTAGE" | "FIXED_AMOUNT" | "PER_UNIT" | "NO_CHANGE" | "PERCENT_OF_UNIT_PRICE" | "MATERIAL_SUBSTITUTION" | "REPLACE_COMPONENT";
+            /** @enum {string} */
+            baseType?: "MATERIAL_UNIT_PRICE" | "REFERENCE_PRICE" | "CONSUMED_QUANTITY" | "NONE" | "BASE_COST" | "COMPONENT";
+            value?: number;
+            referencePrice?: number;
+            unitCode?: string;
+            active?: boolean;
+            legacy?: boolean;
+            summary?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        CompositionItem: {
+            /** Format: int64 */
+            materialId: number;
+            quantity: number;
+            /** @enum {string} */
+            scaling?: "LINEAR" | "AREA" | "FIXED";
+        };
+        CompositionPreviewRequest: {
+            /** Format: int64 */
+            productId?: number;
+            materials: components["schemas"]["CompositionItem"][];
+            packagingCost?: number;
+            /** @enum {string} */
+            packagingMode?: "IN_COST" | "SEPARATE_CHARGE" | "ABSORBED";
+            freightCost?: number;
+            /** @enum {string} */
+            freightMode?: "IN_COST" | "SEPARATE_CHARGE" | "ABSORBED";
+            /** @enum {string} */
+            markupStrategy?: "MARKUP_ON_COST" | "MARGIN_ON_SALE";
+            markupPercent?: number;
+        };
+        CompositionPreview: {
+            valid?: boolean;
+            errors?: components["schemas"]["Issue"][];
+            materials?: components["schemas"]["MaterialResult"][];
+            /** Format: int32 */
+            materialsCount?: number;
+            materialsCost?: number;
+            manufacturingCost?: number;
+            totalCost?: number;
+            /** @enum {string} */
+            markupStrategy?: "MARKUP_ON_COST" | "MARGIN_ON_SALE";
+            markupPercent?: number;
+            unitPrice?: number;
+        };
+        MaterialResult: {
+            /** Format: int64 */
+            materialId?: number;
+            name?: string;
+            typeName?: string;
+            unitCode?: string;
+            originalQuantity?: number;
+            quantity?: number;
+            /** @enum {string} */
+            scaling?: "LINEAR" | "AREA" | "FIXED";
+            unitPrice?: number;
+            amount?: number;
+            ruleDescription?: string;
+            pending?: boolean;
+        };
+        CalculateRequest: {
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            quantity?: number;
+            /** @enum {string} */
+            discountType?: "PERCENT" | "AMOUNT";
+            discountValue?: number;
+            applyTax?: boolean;
+            customDimensions?: components["schemas"]["CustomDimensionsRequest"];
+        };
+        CostDetail: {
+            materialsCost?: number;
             manufacturingCost?: number;
             packagingCost?: number;
             /** @enum {string} */
@@ -2423,12 +2321,31 @@ export interface components {
             markupPercent?: number;
             estimatedProfit?: number;
             estimatedMarginPercent?: number;
+            materials?: components["schemas"]["MaterialResult"][];
+            /** @enum {string} */
+            referenceSource?: "MATERIALS" | "SUPPLIER";
+            referenceCost?: number;
+            adjustedCost?: number;
+            costDifference?: number;
         };
-        Issue: {
-            code?: string;
-            message?: string;
-            /** Format: int64 */
-            attributeId?: number;
+        CustomDimensionsDto: {
+            /** @enum {string} */
+            referenceDimension?: "LENGTH" | "WIDTH" | "HEIGHT" | "DIAMETER";
+            unit?: string;
+            originalMeasure?: number;
+            requestedMeasure?: number;
+            factor?: number;
+            /** @enum {string} */
+            method?: "PROPORTIONAL" | "BY_COMPONENTS";
+            originalDimensionsText?: string;
+            requestedDimensionsText?: string;
+            requestedDimensions?: components["schemas"]["Dims"];
+        };
+        Dims: {
+            length?: number;
+            width?: number;
+            height?: number;
+            diameter?: number;
         };
         PricingResponse: {
             valid?: boolean;
@@ -2436,19 +2353,20 @@ export interface components {
             warnings?: components["schemas"]["Issue"][];
             /** Format: int64 */
             productId?: number;
-            productName?: string;
             baseCode?: string;
-            configCode?: string;
-            /** Format: int64 */
-            sizeId?: number;
-            sizeName?: string;
-            selections?: components["schemas"]["SelectedOptionDto"][];
+            categoryName?: string;
+            dimensionsText?: string;
+            manufacturingTimeText?: string;
+            customDimensions?: components["schemas"]["CustomDimensionsDto"];
+            originalUnitPrice?: number;
             unitPrice?: number;
+            priceDifference?: number;
             /** Format: int32 */
             quantity?: number;
             grossAmount?: number;
             discountAmount?: number;
             netAmount?: number;
+            applyTax?: boolean;
             taxRate?: number;
             taxAmount?: number;
             total?: number;
@@ -2456,84 +2374,7 @@ export interface components {
             separatePackaging?: number;
             steps?: components["schemas"]["Step"][];
             cost?: components["schemas"]["CostDetail"];
-        };
-        SelectedOptionDto: {
-            /** Format: int64 */
-            attributeId?: number;
-            attributeName?: string;
-            /** Format: int64 */
-            optionId?: number;
-            optionCode?: string;
-            optionName?: string;
-        };
-        RuleRequest: {
-            name: string;
-            description?: string;
-            /** @enum {string} */
-            targetType: "OPTION" | "MATERIAL" | "GRADE";
-            /** Format: int64 */
-            optionId?: number;
-            /** Format: int64 */
-            materialId?: number;
-            /** Format: int64 */
-            gradeId?: number;
-            /** Format: int64 */
-            productId?: number;
-            /** Format: int64 */
-            sizeId?: number;
-            /** @enum {string} */
-            ruleType: "PERCENTAGE" | "FIXED_AMOUNT" | "PER_UNIT" | "PERCENT_OF_UNIT_PRICE" | "MATERIAL_SUBSTITUTION" | "REPLACE_COMPONENT" | "NO_CHANGE";
-            /** @enum {string} */
-            baseType?: "BASE_COST" | "COMPONENT" | "MATERIAL_UNIT_PRICE" | "CONSUMED_QUANTITY" | "NONE";
-            /** @enum {string} */
-            componentType?: "WOOD" | "UPHOLSTERY" | "LABOR" | "HARDWARE" | "STONE" | "FINISH" | "OTHER";
-            value: number;
-            unitCode?: string;
-            /** Format: int32 */
-            priority?: number;
-            stackable?: boolean;
-            active?: boolean;
-            /** Format: int64 */
-            version?: number;
-        };
-        RuleDto: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            description?: string;
-            /** @enum {string} */
-            targetType?: "OPTION" | "MATERIAL" | "GRADE";
-            /** Format: int64 */
-            optionId?: number;
-            /** Format: int64 */
-            materialId?: number;
-            /** Format: int64 */
-            gradeId?: number;
-            targetName?: string;
-            targetGroup?: string;
-            /** Format: int64 */
-            productId?: number;
-            productName?: string;
-            /** Format: int64 */
-            sizeId?: number;
-            sizeName?: string;
-            /** @enum {string} */
-            ruleType?: "PERCENTAGE" | "FIXED_AMOUNT" | "PER_UNIT" | "PERCENT_OF_UNIT_PRICE" | "MATERIAL_SUBSTITUTION" | "REPLACE_COMPONENT" | "NO_CHANGE";
-            /** @enum {string} */
-            baseType?: "BASE_COST" | "COMPONENT" | "MATERIAL_UNIT_PRICE" | "CONSUMED_QUANTITY" | "NONE";
-            /** @enum {string} */
-            componentType?: "WOOD" | "UPHOLSTERY" | "LABOR" | "HARDWARE" | "STONE" | "FINISH" | "OTHER";
-            value?: number;
-            unitCode?: string;
-            /** Format: int32 */
-            priority?: number;
-            stackable?: boolean;
-            active?: boolean;
-            summary?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            version?: number;
+            notice?: string;
         };
         VoidRequest: {
             reason: string;
@@ -2583,26 +2424,6 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        AssignmentDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            supplierId?: number;
-            supplierName?: string;
-            description?: string;
-            agreedCost?: number;
-            advanceRequired?: number;
-            totalPaid?: number;
-            balance?: number;
-            advancePending?: number;
-            /** Format: date */
-            estimatedDelivery?: string;
-            conditions?: string;
-            status?: string;
-            itemIds?: number[];
-            /** Format: int64 */
-            version?: number;
-        };
         PaymentRequest: {
             /** Format: date */
             paymentDate: string;
@@ -2621,119 +2442,40 @@ export interface components {
             status: string;
             reason?: string;
         };
-        HistoryEntry: {
-            /** Format: date-time */
-            at?: string;
-            userEmail?: string;
-            action?: string;
-            description?: string;
-        };
-        OrderDetail: {
-            /** Format: int64 */
-            id?: number;
-            folio?: string;
-            /** Format: int64 */
-            quotationId?: number;
-            quotationFolio?: string;
-            /** Format: int64 */
-            customerId?: number;
-            customerName?: string;
-            customerPhone?: string;
-            customerEmail?: string;
-            status?: string;
-            financialStatus?: string;
-            /** Format: date */
-            estimatedDelivery?: string;
-            deliveryAddress?: string;
-            notes?: string;
-            currency?: string;
-            subtotal?: number;
-            taxAmount?: number;
-            total?: number;
-            advanceRequired?: number;
-            totalPaid?: number;
-            balance?: number;
-            advancePending?: number;
-            estimatedCost?: number;
-            suppliersAgreedTotal?: number;
-            suppliersPaidTotal?: number;
-            suppliersBalance?: number;
-            estimatedProfit?: number;
-            items?: components["schemas"]["OrderItemDto"][];
-            suppliers?: components["schemas"]["AssignmentDto"][];
-            allowedStatuses?: string[];
-            history?: components["schemas"]["HistoryEntry"][];
-            /** Format: date-time */
-            confirmedAt?: string;
-            /** Format: date-time */
-            deliveredAt?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int64 */
-            version?: number;
-        };
-        OrderItemDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            productId?: number;
-            productName?: string;
-            baseCode?: string;
-            configCode?: string;
-            description?: string;
-            optionsText?: string;
-            dimensionsText?: string;
-            imageUrl?: string;
-            /** Format: int32 */
-            quantity?: number;
-            unitPrice?: number;
-            netAmount?: number;
-            unitCost?: number;
-        };
         MaterialRequest: {
-            code: string;
             name: string;
             /** Format: int64 */
             materialTypeId: number;
-            /** Format: int64 */
-            gradeId?: number;
-            description?: string;
-            /** Format: int64 */
-            imageFileId?: number;
-            colorHex?: string;
             unitCode: string;
             unitPrice?: number;
             /** Format: int64 */
             supplierId?: number;
-            notes?: string;
+            /** Format: int64 */
+            imageFileId?: number;
+            active?: boolean;
             /** Format: int64 */
             version?: number;
         };
         MaterialDto: {
             /** Format: int64 */
             id?: number;
-            code?: string;
             name?: string;
             /** Format: int64 */
             materialTypeId?: number;
             materialTypeName?: string;
-            /** Format: int64 */
-            gradeId?: number;
-            gradeName?: string;
-            description?: string;
             image?: components["schemas"]["FileDto"];
-            colorHex?: string;
             unitCode?: string;
             unitPrice?: number;
+            effectiveUnitPrice?: number;
+            ruleSummary?: string;
+            priceStatus?: string;
             currency?: string;
             /** Format: int64 */
             supplierId?: number;
             supplierName?: string;
             active?: boolean;
-            notes?: string;
+            /** Format: int64 */
+            productsCount?: number;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int64 */
@@ -2741,23 +2483,8 @@ export interface components {
         };
         TypeRequest: {
             name: string;
-            code: string;
-            defaultUnit?: string;
-            description?: string;
-            /** Format: int32 */
-            sortOrder?: number;
-            active?: boolean;
-            /** Format: int64 */
-            version?: number;
-        };
-        GradeDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            materialTypeId?: number;
-            name?: string;
             code?: string;
-            description?: string;
+            defaultUnit?: string;
             /** Format: int32 */
             sortOrder?: number;
             active?: boolean;
@@ -2770,80 +2497,19 @@ export interface components {
             name?: string;
             code?: string;
             defaultUnit?: string;
-            description?: string;
             /** Format: int32 */
             sortOrder?: number;
             active?: boolean;
             /** Format: int64 */
             materialCount?: number;
-            grades?: components["schemas"]["GradeDto"][];
             /** Format: int64 */
             version?: number;
-        };
-        GradeRequest: {
-            name: string;
-            code: string;
-            description?: string;
-            /** Format: int32 */
-            sortOrder?: number;
-            active?: boolean;
-            /** Format: int64 */
-            version?: number;
-        };
-        JobDto: {
-            /** Format: int64 */
-            id?: number;
-            type?: string;
-            typeName?: string;
-            fileName?: string;
-            status?: string;
-            updateMode?: string;
-            /** Format: int32 */
-            totalRows?: number;
-            /** Format: int32 */
-            newRows?: number;
-            /** Format: int32 */
-            updateRows?: number;
-            /** Format: int32 */
-            errorRows?: number;
-            /** Format: int32 */
-            createdCount?: number;
-            /** Format: int32 */
-            updatedCount?: number;
-            /** Format: int32 */
-            skippedCount?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            confirmedAt?: string;
-            rows?: components["schemas"]["PreviewRow"][];
-        };
-        PreviewRow: {
-            /** Format: int32 */
-            row?: number;
-            action?: string;
-            key?: string;
-            /** Format: int64 */
-            existingId?: number;
-            values?: {
-                [key: string]: string;
-            };
-            errors?: components["schemas"]["RowError"][];
-        };
-        RowError: {
-            column?: string;
-            message?: string;
-        };
-        ConfirmRequest: {
-            /** Format: int64 */
-            jobId: number;
         };
         CustomerRequest: {
             firstName: string;
             lastName?: string;
             tradeName?: string;
             legalName?: string;
-            phone?: string;
             whatsapp?: string;
             /** Format: email */
             email?: string;
@@ -2866,7 +2532,6 @@ export interface components {
             displayName?: string;
             tradeName?: string;
             legalName?: string;
-            phone?: string;
             whatsapp?: string;
             email?: string;
             address?: string;
@@ -2884,6 +2549,12 @@ export interface components {
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        QuickCustomerRequest: {
+            name: string;
+            whatsapp?: string;
+            /** Format: email */
+            email?: string;
         };
         CategoryRequest: {
             name: string;
@@ -2959,73 +2630,6 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
-        };
-        AttributeRequest: {
-            name: string;
-            code: string;
-            description?: string;
-            /** Format: int64 */
-            materialTypeId?: number;
-            affectsPrice?: boolean;
-            active?: boolean;
-            /** Format: int32 */
-            sortOrder?: number;
-            /** Format: int64 */
-            version?: number;
-        };
-        AttributeDto: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            code?: string;
-            description?: string;
-            /** Format: int64 */
-            materialTypeId?: number;
-            materialTypeName?: string;
-            affectsPrice?: boolean;
-            active?: boolean;
-            /** Format: int32 */
-            sortOrder?: number;
-            options?: components["schemas"]["OptionDto"][];
-            /** Format: int64 */
-            version?: number;
-        };
-        OptionDto: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            attributeId?: number;
-            code?: string;
-            name?: string;
-            /** Format: int64 */
-            materialId?: number;
-            materialName?: string;
-            /** Format: int64 */
-            materialGradeId?: number;
-            materialGradeName?: string;
-            colorHex?: string;
-            image?: components["schemas"]["FileDto"];
-            /** Format: int32 */
-            sortOrder?: number;
-            active?: boolean;
-            /** Format: int64 */
-            version?: number;
-        };
-        OptionRequest: {
-            name: string;
-            code: string;
-            /** Format: int64 */
-            materialId?: number;
-            /** Format: int64 */
-            materialGradeId?: number;
-            colorHex?: string;
-            /** Format: int64 */
-            imageFileId?: number;
-            /** Format: int32 */
-            sortOrder?: number;
-            active?: boolean;
-            /** Format: int64 */
-            version?: number;
         };
         UpdateUserRequest: {
             /** Format: email */
@@ -3305,74 +2909,20 @@ export interface components {
             /** Format: int64 */
             id?: number;
             baseCode?: string;
-            name?: string;
             /** Format: int64 */
             categoryId?: number;
             categoryName?: string;
             active?: boolean;
             mainImage?: components["schemas"]["FileDto"];
-            pricingMode?: string;
-            fixedPrice?: number;
+            dimensionsText?: string;
+            manufacturingTimeText?: string;
             /** Format: int32 */
-            sizesCount?: number;
-            /** Format: int32 */
-            manufacturingDays?: number;
+            materialsCount?: number;
+            customDimensionsEnabled?: boolean;
+            unitPrice?: number;
+            priceReady?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-        };
-        PageResponseVariantDto: {
-            content?: components["schemas"]["VariantDto"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
-        };
-        VariantDto: {
-            /** Format: int64 */
-            id?: number;
-            configCode?: string;
-            /** Format: int64 */
-            sizeId?: number;
-            sizeName?: string;
-            options?: string[];
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        ConfiguratorData: {
-            /** Format: int64 */
-            productId?: number;
-            baseCode?: string;
-            name?: string;
-            categoryName?: string;
-            description?: string;
-            commercialDescription?: string;
-            dimensionsText?: string;
-            images?: components["schemas"]["ImageDto"][];
-            sizes?: components["schemas"]["SizeDto"][];
-            attributes?: components["schemas"]["ProductAttributeDto"][];
-            constraints?: components["schemas"]["ConstraintDto"][];
-            active?: boolean;
-        };
-        LookupResult: {
-            /** Format: int64 */
-            productId?: number;
-            baseCode?: string;
-            name?: string;
-            /** Format: int64 */
-            sizeId?: number;
-            selections?: components["schemas"]["LookupSelection"][];
-            exact?: boolean;
-            matchedCode?: string;
-        };
-        LookupSelection: {
-            /** Format: int64 */
-            attributeId?: number;
-            /** Format: int64 */
-            optionId?: number;
         };
         PageResponseRuleDto: {
             content?: components["schemas"]["RuleDto"][];
@@ -3415,19 +2965,31 @@ export interface components {
             status?: string;
             financialStatus?: string;
         };
+        Indicators: {
+            advancePaid?: number;
+            balance?: number;
+        };
+        Ledger: {
+            indicators?: components["schemas"]["Indicators"];
+            orders?: components["schemas"]["OrderBalance"][];
+            history?: components["schemas"]["HistoryEntry"][];
+        };
+        OrderBalance: {
+            /** Format: int64 */
+            orderId?: number;
+            orderFolio?: string;
+            /** Format: int64 */
+            customerId?: number;
+            customerName?: string;
+            status?: string;
+            total?: number;
+            paid?: number;
+            balance?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
         PageResponseMaterialDto: {
             content?: components["schemas"]["MaterialDto"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
-        };
-        PageResponseJobDto: {
-            content?: components["schemas"]["JobDto"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -3503,7 +3065,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             displayName?: string;
-            phone?: string;
+            whatsapp?: string;
             email?: string;
             reason?: string;
         };
@@ -3590,6 +3152,32 @@ export interface operations {
             };
         };
     };
+    pdfOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfOptions"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuotationDetail"];
+                };
+            };
+        };
+    };
     suppliers: {
         parameters: {
             query?: never;
@@ -3616,7 +3204,7 @@ export interface operations {
             };
         };
     };
-    sizes: {
+    pdfOptions_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3627,7 +3215,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SizesRequest"];
+                "application/json": components["schemas"]["PdfOptions"];
             };
         };
         responses: {
@@ -3637,133 +3225,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ProductDetail"];
-                };
-            };
-        };
-    };
-    consumptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConsumptionsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ProductDetail"];
-                };
-            };
-        };
-    };
-    constraints: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConstraintsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ProductDetail"];
-                };
-            };
-        };
-    };
-    components: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ComponentsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ProductDetail"];
-                };
-            };
-        };
-    };
-    configurator: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ConfiguratorData"];
-                };
-            };
-        };
-    };
-    attributes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttributesRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ProductDetail"];
+                    "*/*": components["schemas"]["OrderDetail"];
                 };
             };
         };
@@ -4079,6 +3541,32 @@ export interface operations {
             };
         };
     };
+    pdfPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfOptions"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     issue: {
         parameters: {
             query?: never;
@@ -4134,8 +3622,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Created */
-            201: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4198,54 +3686,6 @@ export interface operations {
             };
         };
     };
-    overrides: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OverrideDto"][];
-                };
-            };
-        };
-    };
-    createOverride: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OverrideRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OverrideDto"];
-                };
-            };
-        };
-    };
     addImage: {
         parameters: {
             query?: never;
@@ -4298,40 +3738,13 @@ export interface operations {
             };
         };
     };
-    validate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CalculateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PricingResponse"];
-                };
-            };
-        };
-    };
     rules: {
         parameters: {
             query?: {
                 q?: string;
-                targetType?: "OPTION" | "MATERIAL" | "GRADE";
                 productId?: number;
                 active?: boolean;
-                optionId?: number;
                 materialId?: number;
-                gradeId?: number;
                 page?: number;
                 size?: number;
                 sort?: string;
@@ -4377,7 +3790,55 @@ export interface operations {
             };
         };
     };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompositionPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompositionPreview"];
+                };
+            };
+        };
+    };
     calculate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PricingResponse"];
+                };
+            };
+        };
+    };
+    calculateCustom: {
         parameters: {
             query?: never;
             header?: never;
@@ -4577,6 +4038,32 @@ export interface operations {
             };
         };
     };
+    pdfPreview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfOptions"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     customerPayments: {
         parameters: {
             query?: never;
@@ -4632,9 +4119,9 @@ export interface operations {
             query?: {
                 q?: string;
                 typeId?: number;
-                gradeId?: number;
                 supplierId?: number;
                 active?: boolean;
+                pending?: boolean;
                 page?: number;
                 size?: number;
                 sort?: string;
@@ -4724,86 +4211,6 @@ export interface operations {
             };
         };
     };
-    createGrade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GradeRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GradeDto"];
-                };
-            };
-        };
-    };
-    preview: {
-        parameters: {
-            query: {
-                type: "PRODUCTS" | "CATEGORIES" | "MATERIALS" | "CUSTOMERS" | "SUPPLIERS";
-                mode?: "CREATE_ONLY" | "CREATE_AND_UPDATE";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["JobDto"];
-                };
-            };
-        };
-    };
-    confirm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["JobDto"];
-                };
-            };
-        };
-    };
     upload: {
         parameters: {
             query: {
@@ -4869,6 +4276,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerDto"];
+                };
+            };
+        };
+    };
+    quick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickCustomerRequest"];
             };
         };
         responses: {
@@ -5000,6 +4431,48 @@ export interface operations {
             };
         };
     };
+    quickAccessStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+        };
+    };
+    quickAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -5088,98 +4561,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TokenResponse"];
-                };
-            };
-        };
-    };
-    list_7: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AttributeDto"][];
-                };
-            };
-        };
-    };
-    create_7: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttributeRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AttributeDto"];
-                };
-            };
-        };
-    };
-    options: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OptionDto"][];
-                };
-            };
-        };
-    };
-    createOption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OptionRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OptionDto"];
                 };
             };
         };
@@ -5907,32 +5288,6 @@ export interface operations {
             };
         };
     };
-    updateGrade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GradeRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GradeDto"];
-                };
-            };
-        };
-    };
     get_6: {
         parameters: {
             query?: never;
@@ -6165,80 +5520,6 @@ export interface operations {
             };
         };
     };
-    get_8: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AttributeDto"];
-                };
-            };
-        };
-    };
-    update_8: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttributeRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AttributeDto"];
-                };
-            };
-        };
-    };
-    updateOption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OptionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OptionDto"];
-                };
-            };
-        };
-    };
     products: {
         parameters: {
             query?: never;
@@ -6357,31 +5638,6 @@ export interface operations {
             };
         };
     };
-    variants: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PageResponseVariantDto"];
-                };
-            };
-        };
-    };
     nextCode: {
         parameters: {
             query: {
@@ -6402,28 +5658,6 @@ export interface operations {
                     "*/*": {
                         [key: string]: string;
                     };
-                };
-            };
-        };
-    };
-    lookup: {
-        parameters: {
-            query: {
-                code: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["LookupResult"];
                 };
             };
         };
@@ -6579,7 +5813,29 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    ledger: {
+        parameters: {
+            query?: {
+                customerId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ledger"];
+                };
+            };
+        };
+    };
+    list_7: {
         parameters: {
             query?: {
                 q?: string;
@@ -6610,76 +5866,11 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    pdf_1: {
         parameters: {
             query?: {
-                page?: number;
-                size?: number;
+                download?: boolean;
             };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PageResponseJobDto"];
-                };
-            };
-        };
-    };
-    get_9: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["JobDto"];
-                };
-            };
-        };
-    };
-    errors: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["RowError"][];
-                };
-            };
-        };
-    };
-    errorReport: {
-        parameters: {
-            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -6699,29 +5890,7 @@ export interface operations {
             };
         };
     };
-    template: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                type: "PRODUCTS" | "CATEGORIES" | "MATERIALS" | "CUSTOMERS" | "SUPPLIERS";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    get_10: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -6938,7 +6107,7 @@ export interface operations {
                 excludeId?: number;
                 firstName?: string;
                 lastName?: string;
-                phone?: string;
+                whatsapp?: string;
                 email?: string;
             };
             header?: never;
@@ -6958,7 +6127,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_8: {
         parameters: {
             query?: {
                 entityType?: string;
@@ -6984,27 +6153,6 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["PageResponseAuditDto"];
                 };
-            };
-        };
-    };
-    deactivateOverride: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                overrideId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

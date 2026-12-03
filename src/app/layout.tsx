@@ -7,8 +7,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-cormorant", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "BÁRBARO Interiorismo · Administración", template: "%s · BÁRBARO" },
-  description: "Sistema administrativo interno de BÁRBARO Interiorismo",
+  title: { default: "Barbaro Interiorismo · Administración", template: "%s · Barbaro" },
+  description: "Sistema administrativo interno de Barbaro Interiorismo",
   robots: { index: false, follow: false },
 };
 

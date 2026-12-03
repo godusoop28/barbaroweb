@@ -43,18 +43,48 @@ export const paymentMethod: Record<string, string> = {
 
 export const paymentKind: Record<string, string> = { ADVANCE: "Anticipo", PARTIAL: "Abono", SETTLEMENT: "Liquidación" };
 
+/** Tipos de regla vigentes: una regla por material, siempre con base explícita. */
 export const ruleType: Record<string, { label: string; help: string }> = {
-  PERCENTAGE: { label: "Incremento porcentual", help: "Suma un porcentaje del costo base o de un componente (ej. madera)." },
-  FIXED_AMOUNT: { label: "Incremento fijo", help: "Suma una cantidad fija en pesos." },
-  PER_UNIT: { label: "Incremento por unidad consumida", help: "Pesos por cada metro, metro cuadrado o pieza que consume el producto." },
-  PERCENT_OF_UNIT_PRICE: { label: "Porcentaje sobre precio del material", help: "Porcentaje del precio por unidad del material estándar × consumo." },
-  MATERIAL_SUBSTITUTION: { label: "Sustitución de material", help: "Cambia el material: si el estándar ya está incluido sólo suma la diferencia." },
-  REPLACE_COMPONENT: { label: "Reemplazar componente", help: "Sustituye el costo de un componente por un nuevo importe." },
-  NO_CHANGE: { label: "Sin incremento", help: "La opción está permitida y no cambia el precio." },
+  UNIT_PRICE: { label: "Precio autorizado por unidad", help: "Sustituye el precio del material por el importe indicado (por unidad de medida)." },
+  PERCENTAGE: { label: "Porcentaje", help: "Suma un porcentaje sobre el precio del material o sobre un precio de referencia." },
+  FIXED_AMOUNT: { label: "Importe fijo por producto", help: "Suma una cantidad fija en pesos al costo del material en cada producto." },
+  PER_UNIT: { label: "Importe por unidad consumida", help: "Suma pesos por cada unidad que consume el producto (metro, m², pieza…)." },
+  NO_CHANGE: { label: "Sin ajuste", help: "Usa el precio capturado del material sin modificarlo." },
 };
 
-export const componentType: Record<string, string> = {
-  WOOD: "Madera", UPHOLSTERY: "Tapicería", LABOR: "Mano de obra", HARDWARE: "Herrería / herrajes", STONE: "Piedra (mármol / cantera)", FINISH: "Acabado", OTHER: "Otro",
+export const legacyRuleType: Record<string, string> = {
+  PERCENT_OF_UNIT_PRICE: "Porcentaje sobre precio (histórica)", MATERIAL_SUBSTITUTION: "Sustitución de material (histórica)", REPLACE_COMPONENT: "Reemplazo de componente (histórica)",
+};
+
+export const baseType: Record<string, string> = {
+  MATERIAL_UNIT_PRICE: "Precio del material", REFERENCE_PRICE: "Precio de referencia", CONSUMED_QUANTITY: "Cantidad consumida", NONE: "Sin base",
+  BASE_COST: "Costo base (histórica)", COMPONENT: "Componente (histórica)",
+};
+
+export const priceStatus: Record<string, { label: string; tone: Tone }> = {
+  CONFIRMED: { label: "Precio confirmado", tone: "success" },
+  PENDING: { label: "Precio pendiente", tone: "warning" },
+  INACTIVE: { label: "Inactivo", tone: "neutral" },
+};
+
+export const unitName: Record<string, string> = { PZA: "Pieza", ML: "Metro lineal", M2: "Metro cuadrado", JGO: "Juego", SRV: "Servicio" };
+
+export const timeUnit: Record<string, { one: string; many: string }> = {
+  DAYS: { one: "día", many: "días" }, WEEKS: { one: "semana", many: "semanas" }, MONTHS: { one: "mes", many: "meses" },
+};
+
+export const dimensionLabel: Record<string, string> = { LENGTH: "Largo", WIDTH: "Ancho", HEIGHT: "Alto", DIAMETER: "Diámetro" };
+
+export const scalingLabel: Record<string, string> = { LINEAR: "Proporcional a la medida", AREA: "Proporcional al área", FIXED: "Fijo (no cambia)" };
+
+export const adjustmentMethod: Record<string, { label: string; help: string }> = {
+  PROPORTIONAL: { label: "A · Proporcional (regla de tres)", help: "Costo de referencia × (medida solicitada ÷ medida original)." },
+  BY_COMPONENTS: { label: "B · Por componentes", help: "Escala sólo las cantidades de los materiales marcados como proporcionales." },
+};
+
+export const referenceSource: Record<string, { label: string; help: string }> = {
+  MATERIALS: { label: "Materiales del producto", help: "El costo de referencia es la suma de su lista de materiales." },
+  SUPPLIER: { label: "Costo del proveedor", help: "El costo de referencia es el que cotiza el proveedor por la pieza completa. No se suma a los materiales." },
 };
 
 export const chargeMode: Record<string, string> = {
@@ -68,7 +98,6 @@ export const markupStrategy: Record<string, string> = {
   MARGIN_ON_SALE: "Margen sobre venta",
 };
 
-export const targetType: Record<string, string> = { OPTION: "Opción de característica", MATERIAL: "Material", GRADE: "Rango comercial" };
 
 export const actionLabel: Record<string, string> = {
   QUOTATION_CREATED: "Cotización creada", QUOTATION_ISSUED: "Cotización emitida", QUOTATION_STATUS_CHANGED: "Cambio en cotización",

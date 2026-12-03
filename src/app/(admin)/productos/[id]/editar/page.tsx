@@ -17,7 +17,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     <PermissionGuard any={["PRODUCTS_UPDATE"]} fallback={<AccessDenied />}>
       {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} /> : !q.data ? <LoadingSkeleton /> : (
         <>
-          <PageHeader eyebrow={q.data.baseCode} title={`Editar ${q.data.name}`} />
+          <PageHeader eyebrow={q.data.categoryName} title={`Editar ${q.data.baseCode}`} />
           <ProductForm product={q.data} />
         </>
       )}

@@ -30,7 +30,7 @@ export default function CustomersPage() {
   });
   const columns: ColumnDef<Customer, unknown>[] = [
     { accessorKey: "displayName", header: "Cliente", meta: { sortField: "name" }, cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span> },
-    { accessorKey: "phone", header: "Teléfono", cell: ({ row }) => row.original.phone ?? row.original.whatsapp ?? "—" },
+    { accessorKey: "whatsapp", header: "WhatsApp", cell: ({ row }) => row.original.whatsapp ?? "—" },
     { accessorKey: "email", header: "Correo", cell: ({ getValue }) => getValue<string>() ?? "—" },
     { accessorKey: "city", header: "Ciudad", meta: { sortField: "city" }, cell: ({ row }) => [row.original.city, row.original.state].filter(Boolean).join(", ") || "—" },
     { accessorKey: "createdAt", header: "Registro", meta: { sortField: "createdAt" }, cell: ({ getValue }) => date(getValue<string>()) },

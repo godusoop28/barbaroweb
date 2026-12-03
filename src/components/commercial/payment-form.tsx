@@ -44,7 +44,7 @@ export function PaymentForm({ orderId, type, balance, assignments, defaultAssign
     if (!amount || amount <= 0) return setError("Indica un importe mayor a cero.");
     if (!/^\d+(\.\d{1,2})?$/.test(v.amount)) return setError("Usa máximo dos decimales.");
     if (type === "supplier" && !v.orderSupplierId) return setError("Selecciona el proveedor.");
-    if (max !== undefined && amount > max) return setError(`El importe supera el saldo pendiente (${money(max)}).`);
+    if (max !== undefined && amount > max) return setError(`El importe supera el saldo pendiente (${money(max)}). No se permiten sobrepagos.`);
     save.mutate();
   };
   return (
@@ -76,7 +76,7 @@ export function PaymentForm({ orderId, type, balance, assignments, defaultAssign
       <p className="text-xs text-stone">El tipo de movimiento (anticipo, abono o liquidación) se determina automáticamente según el saldo.</p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onCancel}>Cancelar</Button>
-        <Button type="submit" loading={save.isPending}>Registrar {type === "customer" ? "cobro" : "pago"}</Button>
+        <Button type="submit" loading={save.isPending}>Registrar {type === "customer" ? "abono" : "pago"}</Button>
       </div>
     </form>
   );

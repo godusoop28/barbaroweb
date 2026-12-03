@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
  */
 const ALLOWED_ROOTS = new Set([
   "auth", "users", "roles", "permissions", "categories", "products", "material-types", "material-grades", "materials",
-  "attributes", "attribute-options", "pricing", "customers", "suppliers", "quotations", "orders", "payments", "dashboard",
-  "imports", "settings", "files", "audit",
+  "pricing", "customers", "suppliers", "quotations", "orders", "payments", "dashboard",
+  "settings", "files", "audit",
 ]);
 const SEGMENT = /^[A-Za-z0-9._-]{1,80}$/;
 const MAX_BODY = 12 * 1024 * 1024;

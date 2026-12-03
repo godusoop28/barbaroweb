@@ -5,23 +5,24 @@ import { use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, FilePlus2, MoreHorizontal, Pencil, Power } from "lucide-react";
+import { Calculator, Copy, FilePlus2, MoreHorizontal, Pencil, Power } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
-import { dateTime, money, percent } from "@/lib/format";
-import { chargeMode, markupStrategy } from "@/lib/labels";
-import type { ProductDetail } from "@/types/api";
+import { api, ApiError } from "@/lib/api";
+import { dateTime, money, number, percent } from "@/lib/format";
+import { adjustmentMethod, chargeMode, dimensionLabel, markupStrategy, priceStatus, referenceSource, scalingLabel, unitName } from "@/lib/labels";
+import type { CustomDimensionsRequest, PricingResponse, ProductDetail } from "@/types/api";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
-import { Alert, Card, ErrorState, KeyValue, LoadingSkeleton, StatusBadge } from "@/components/ui/feedback";
+import { Alert, Card, EmptyState, ErrorState, KeyValue, LoadingSkeleton, StatusBadge } from "@/components/ui/feedback";
+import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { ConfirmDialog, Menu } from "@/components/ui/overlay";
 import { Tabs } from "@/components/ui/tabs";
-import { ImageGallery } from "@/components/catalog/media";
-import { VariantConfigurator, type ConfiguredItem } from "@/components/catalog/variant-configurator";
-import { AttributesEditor, ComponentsEditor, ConstraintsEditor, ConsumptionsEditor, ImagesEditor, OverridesPanel, SizesEditor, SuppliersEditor, VariantsList } from "@/components/catalog/product-editors";
+import { ImageGallery, Thumb } from "@/components/catalog/media";
+import { PriceBreakdown } from "@/components/catalog/price-breakdown";
+import { ImagesEditor, SuppliersEditor } from "@/components/catalog/product-editors";
 import { useSession } from "@/providers/session";
 import { PENDING_ITEM_KEY } from "@/lib/constants";
-
+import { toNumberOrNull } from "@/lib/utils";
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -31,7 +32,6 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const q = useQuery({ queryKey: ["product", Number(id)], queryFn: () => api<ProductDetail>(`/products/${id}`) });
   const [confirm, setConfirm] = React.useState(false);
   const [tab, setTab] = React.useState("resumen");
-  const [current, setCurrent] = React.useState<{ sizeId: number | null; selections: { attributeId: number; optionId: number }[]; configCode: string }>();
   const status = useMutation({
     mutationFn: (active: boolean) => api<ProductDetail>(`/products/${id}/status`, { method: "PATCH", body: { active } }),
     onSuccess: (p) => { qc.setQueryData(["product", p.id], p); qc.invalidateQueries({ queryKey: ["products"] }); setConfirm(false); toast.success(p.active ? "Producto reactivado" : "Producto desactivado"); },
@@ -45,17 +45,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   if (!q.data) return <LoadingSkeleton rows={10} />;
   const p = q.data;
   const editable = can("PRODUCTS_UPDATE");
-
-  const addToQuotation = (item: ConfiguredItem) => {
-    sessionStorage.setItem(PENDING_ITEM_KEY, JSON.stringify({ productId: item.productId, sizeId: item.sizeId, selections: item.selections, quantity: item.quantity }));
-    router.push("/cotizaciones/nueva");
-  };
+  const cd = p.customDimensions;
 
   return (
     <>
-      <PageHeader eyebrow={`${p.baseCode} · ${p.categoryName}`} title={p.name}
+      <PageHeader eyebrow={p.categoryName} title={p.baseCode}
         actions={<>
-          {can("QUOTATIONS_CREATE") && p.active && <Button onClick={() => setTab("simular")}><FilePlus2 className="h-4 w-4" />Agregar a cotización</Button>}
+          {can("QUOTATIONS_CREATE") && p.active && <Button onClick={() => setTab("simular")}><Calculator className="h-4 w-4" />Calcular / cotizar</Button>}
           {editable && <Link href={`/productos/${p.id}/editar`}><Button variant="outline"><Pencil className="h-4 w-4" />Editar</Button></Link>}
           <Menu trigger={<Button variant="outline" size="icon" aria-label="Más acciones"><MoreHorizontal className="h-4 w-4" /></Button>} items={[
             { label: "Duplicar producto", icon: <Copy className="h-4 w-4" />, onSelect: () => duplicate.mutate(), disabled: !can("PRODUCTS_CREATE") },
@@ -74,15 +70,17 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         {
           value: "resumen", label: "Resumen", content: (
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-              <Card className="p-5"><ImageGallery images={p.images.map((i) => ({ url: i.file.url, caption: i.caption }))} alt={p.name} /></Card>
+              <Card className="p-5"><ImageGallery images={p.images.map((i) => ({ url: i.file.url, caption: i.caption }))} alt={p.baseCode} /></Card>
               <div className="space-y-5">
                 <Card title="Información general">
                   <dl className="grid grid-cols-2 gap-4 p-5">
                     <KeyValue label="Estado" value={<StatusBadge label={p.active ? "Activo" : "Inactivo"} tone={p.active ? "success" : "neutral"} />} />
-                    <KeyValue label="Fabricación estimada" value={p.manufacturingDays ? `${p.manufacturingDays} días` : "—"} />
-                    <KeyValue label="Medidas" value={p.dimensionsText} />
-                    <KeyValue label="Tamaños" value={p.sizes.filter((s) => s.active).map((s) => s.name).join(", ") || "Tamaño único"} />
-                    <KeyValue className="col-span-2" label="Descripción para cotizaciones" value={p.commercialDescription ?? p.description} />
+                    <KeyValue label="Categoría" value={p.categoryName} />
+                    <KeyValue label="Tiempo de fabricación" value={p.manufacturingTimeText ?? "—"} />
+                    <KeyValue label="Medidas" value={p.dimensionsText ?? "—"} />
+                    {p.specialDimensions && <KeyValue className="col-span-2" label="Nota de medidas" value={p.specialDimensions} />}
+                    <KeyValue label="Medidas personalizadas" value={cd.enabled ? `Sí · ${dimensionLabel[cd.referenceDimension ?? "LENGTH"]} como referencia` : "No"} />
+                    {cd.enabled && <KeyValue label="Método" value={`${adjustmentMethod[cd.adjustmentMethod ?? "PROPORTIONAL"]?.label} · ${referenceSource[cd.referenceCostSource ?? "MATERIALS"]?.label}`} />}
                     {p.internalNotes && <KeyValue className="col-span-2" label="Observaciones internas" value={p.internalNotes} />}
                     <KeyValue label="Última modificación" value={`${dateTime(p.updatedAt)}${p.updatedByName ? ` · ${p.updatedByName}` : ""}`} />
                     <KeyValue label="Registrado por" value={p.createdByName} />
@@ -90,40 +88,122 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 </Card>
                 <Card title="Precio">
                   <dl className="grid grid-cols-2 gap-4 p-5">
-                    <KeyValue label="Cómo se calcula" value={p.pricingMode === "FIXED_PRICE" ? "Precio comercial fijo" : "A partir del costo"} />
-                    {p.pricingMode === "FIXED_PRICE" && <KeyValue label="Precio fijo" value={money(p.fixedPrice)} />}
+                    <KeyValue label="Precio calculado (sin IVA)" value={p.pricing.valid && p.pricing.unitPrice != null ? <span className="num text-lg font-semibold text-coffee">{money(p.pricing.unitPrice)}</span> : <span className="text-sm text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span>} />
                     {p.costsVisible && <>
-                      <KeyValue label="Costo base" value={money(p.baseCost)} />
+                      <KeyValue label="Costo de materiales" value={money(p.pricing.materialsCost)} />
+                      <KeyValue label="Costo total" value={money(p.pricing.totalCost)} />
                       <KeyValue label="Estrategia" value={p.markupStrategy ? `${markupStrategy[p.markupStrategy]} ${percent(p.markupPercent)}` : "Configuración general"} />
                       <KeyValue label="Embalaje" value={`${money(p.packagingCost)} · ${chargeMode[p.packagingMode]}`} />
                       <KeyValue label="Flete" value={`${money(p.freightCost)} · ${chargeMode[p.freightMode]}`} />
+                      {cd.enabled && cd.referenceCostSource === "SUPPLIER" && <KeyValue label="Costo del proveedor" value={money(cd.supplierReferenceCost)} />}
                     </>}
                   </dl>
+                  {!p.pricing.valid && p.pricing.errors.length > 0 && (
+                    <div className="px-5 pb-5"><Alert tone="warning"><ul className="list-disc pl-5">{p.pricing.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert></div>
+                  )}
+                  {p.legacy && (p.legacy.baseCost != null || p.legacy.fixedPrice != null) && (
+                    <p className="px-5 pb-4 text-xs text-stone">Referencia histórica (sólo lectura): {p.legacy.name ?? ""} {p.legacy.baseCost != null && `· costo base ${money(p.legacy.baseCost)}`} {p.legacy.fixedPrice != null && `· precio fijo ${money(p.legacy.fixedPrice)}`}</p>
+                  )}
                 </Card>
               </div>
             </div>
           ),
         },
-        {
-          value: "simular", label: "Simular precio", content: (
-            <div id="simular">
-              <VariantConfigurator productId={p.id} onAdd={can("QUOTATIONS_CREATE") ? addToQuotation : undefined} onResult={setCurrent} />
-              <Card title="Precios especiales" className="mt-6"><OverridesPanel product={p} current={current} /></Card>
-            </div>
-          ),
-        },
-        { value: "tamanos", label: "Tamaños", content: <Card><SizesEditor product={p} editable={editable} /></Card> },
-        { value: "caracteristicas", label: "Características", content: <Card><AttributesEditor product={p} editable={editable} /></Card> },
-        { value: "consumos", label: "Consumos", content: <Card><ConsumptionsEditor product={p} editable={editable} /></Card> },
-        { value: "costos", label: "Desglose de costos", hidden: !p.costsVisible, content: <Card><ComponentsEditor product={p} /></Card> },
-        { value: "restricciones", label: "Restricciones", content: <Card><ConstraintsEditor product={p} editable={editable} /></Card> },
+        { value: "materiales", label: `Materiales (${p.materials.length})`, content: <Card><MaterialsTable product={p} /></Card> },
+        { value: "simular", label: "Calcular precio", content: <PriceSimulator product={p} /> },
         { value: "fotos", label: "Fotografías", content: <Card><ImagesEditor product={p} editable={editable} /></Card> },
         { value: "proveedores", label: "Proveedores", content: <Card><SuppliersEditor product={p} editable={editable} /></Card> },
-        { value: "variantes", label: "Configuraciones usadas", content: <Card><VariantsList product={p} /></Card> },
       ]} />
 
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Desactivar producto" danger confirmLabel="Desactivar" loading={status.isPending}
         description="Dejará de estar disponible para nuevas cotizaciones. Las cotizaciones y pedidos existentes no cambian." onConfirm={() => status.mutate(false)} />
     </>
+  );
+}
+
+function MaterialsTable({ product }: { product: ProductDetail }) {
+  if (!product.materials.length) return <EmptyState title="Sin materiales" description="Edita el producto y marca los materiales que lleva." />;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="bg-ivory text-left text-xs text-stone">
+          <tr><th className="px-4 py-2" /><th className="px-4 py-2">Material</th><th className="px-4 py-2">Tipo</th><th className="px-4 py-2 text-right">Cantidad</th><th className="px-4 py-2">Medida especial</th>
+            {product.costsVisible && <><th className="px-4 py-2 text-right">Precio unitario</th><th className="px-4 py-2 text-right">Importe</th></>}<th className="px-4 py-2">Estado</th></tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {product.materials.map((m) => (
+            <tr key={m.id}>
+              <td className="px-4 py-2"><Thumb url={m.image?.url} alt={m.name} className="h-9 w-9" /></td>
+              <td className="px-4 py-2">{m.name}{m.ruleSummary && <span className="block text-xs text-stone">{m.ruleSummary}</span>}</td>
+              <td className="px-4 py-2 text-stone">{m.materialTypeName}</td>
+              <td className="num px-4 py-2 text-right">{number(m.quantity)} {m.unitCode}</td>
+              <td className="px-4 py-2 text-xs text-stone">{scalingLabel[m.scaling]}</td>
+              {product.costsVisible && <><td className="num px-4 py-2 text-right">{m.unitPrice != null ? money(m.unitPrice) : "—"}</td><td className="num px-4 py-2 text-right">{m.amount != null ? money(m.amount) : "—"}</td></>}
+              <td className="px-4 py-2">{!m.materialActive ? <StatusBadge label="Material inactivo" tone="danger" /> : <StatusBadge {...priceStatus[m.priceStatus]} />}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="px-4 py-3 text-xs text-stone">Unidades: {[...new Set(product.materials.map((m) => m.unitCode))].map((u) => `${u} = ${unitName[u] ?? u}`).join(" · ")}</p>
+    </div>
+  );
+}
+
+function PriceSimulator({ product }: { product: ProductDetail }) {
+  const router = useRouter();
+  const { can } = useSession();
+  const cd = product.customDimensions;
+  const refKey = ({ LENGTH: "length", WIDTH: "width", HEIGHT: "height", DIAMETER: "diameter" } as const)[cd.referenceDimension ?? "LENGTH"];
+  const [quantity, setQuantity] = React.useState("1");
+  const [applyTax, setApplyTax] = React.useState(true);
+  const [useCustom, setUseCustom] = React.useState(false);
+  const [unit, setUnit] = React.useState(product.dimensionUnit === "cm" ? "m" : product.dimensionUnit);
+  const [measure, setMeasure] = React.useState("");
+  const [result, setResult] = React.useState<PricingResponse | null>(null);
+  const custom: CustomDimensionsRequest | null = useCustom && toNumberOrNull(measure) !== null ? { unit, [refKey]: toNumberOrNull(measure) } : null;
+  const calc = useMutation({
+    mutationFn: () => api<PricingResponse>("/pricing/calculate", { method: "POST", body: { productId: product.id, quantity: Number(quantity) || 1, applyTax, customDimensions: custom } }),
+    meta: { silent: true },
+    onSuccess: setResult,
+    onError: (e: ApiError) => toast.error("No se pudo calcular", { description: e.message }),
+  });
+  const addToQuotation = () => {
+    sessionStorage.setItem(PENDING_ITEM_KEY, JSON.stringify({ productId: product.id, quantity: Number(quantity) || 1, customDimensions: custom }));
+    router.push("/cotizaciones/nueva");
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <Card title="Datos del cálculo">
+        <div className="space-y-4 p-5">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Cantidad"><Input type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+            <Field label="IVA"><Checkbox label="Incluir IVA (16%)" checked={applyTax} onChange={(e) => setApplyTax(e.target.checked)} /></Field>
+          </div>
+          {cd.enabled ? (
+            <div className="space-y-3 rounded-xl border border-line bg-ivory p-4">
+              <Checkbox label="Medida especial" description={`Medida original: ${dimensionLabel[cd.referenceDimension ?? "LENGTH"]} ${number(cd.originalMeasure)} ${product.dimensionUnit}`}
+                checked={useCustom} onChange={(e) => setUseCustom(e.target.checked)} />
+              {useCustom && (
+                <div className="grid grid-cols-[1fr_auto] gap-3">
+                  <Field label={`${dimensionLabel[cd.referenceDimension ?? "LENGTH"]} solicitado`}><Input type="number" step="0.01" min={0} value={measure} onChange={(e) => setMeasure(e.target.value)} placeholder="2.70" /></Field>
+                  <Field label="Unidad"><Select value={unit} onChange={(e) => setUnit(e.target.value)}><option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option><option value="in">in</option></Select></Field>
+                </div>
+              )}
+            </div>
+          ) : <p className="text-xs text-stone">Este producto no admite medidas personalizadas.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => calc.mutate()} loading={calc.isPending} disabled={useCustom && !custom}><Calculator className="h-4 w-4" />Calcular</Button>
+            {can("QUOTATIONS_CREATE") && product.active && <Button variant="outline" onClick={addToQuotation} disabled={useCustom && !custom}><FilePlus2 className="h-4 w-4" />Agregar a nueva cotización</Button>}
+          </div>
+        </div>
+      </Card>
+      <Card title="Resultado">
+        <div className="p-5">
+          {!result ? <p className="text-sm text-stone">Indica los datos y presiona «Calcular».</p>
+            : !result.valid ? <Alert tone="warning" title="No se puede calcular"><ul className="list-disc pl-5">{result.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>
+            : <PriceBreakdown result={result} />}
+        </div>
+      </Card>
+    </div>
   );
 }

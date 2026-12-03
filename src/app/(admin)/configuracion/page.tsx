@@ -56,7 +56,7 @@ function CommercialTab({ data }: { data: Commercial }) {
     <Card actions={<Button loading={save.isPending} onClick={() => save.mutate()}>Guardar</Button>} title="Configuración comercial">
       <div className="space-y-5 p-5">
         {error && <Alert tone="danger">{error}</Alert>}
-        {!data.markupConfigured && <Alert tone="warning" title="Estrategia de ganancia pendiente">Mientras no se defina, los productos «a partir del costo» no podrán cotizarse. Captúrala cuando BÁRBARO la confirme.</Alert>}
+        {!data.markupConfigured && <Alert tone="warning" title="Estrategia de ganancia pendiente">Mientras no se defina, los productos «a partir del costo» no podrán cotizarse. Captúrala cuando Barbaro la confirme.</Alert>}
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Estrategia de ganancia"><Select value={v.markupStrategy} onChange={(e) => setV({ ...v, markupStrategy: e.target.value })}><option value="">Pendiente de definir</option>{Object.entries(markupStrategy).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
           <Field label="Porcentaje"><PercentageInput value={v.markupPercent} disabled={!v.markupStrategy} onChange={(e) => setV({ ...v, markupPercent: e.target.value })} /></Field>
@@ -106,7 +106,7 @@ function DocumentsTab({ data }: { data: DocumentTemplates }) {
           <Field label="Siguiente número"><Input type="number" value={v.orderNext} onChange={(e) => setV({ ...v, orderNext: e.target.value })} /></Field>
         </div>
         <p className="text-xs text-stone">Ejemplo de folio: <span className="num">{v.quotationPrefix}-{String(v.quotationNext).padStart(v.quotationPadding, "0")}</span></p>
-        <Alert tone="warning">Los textos iniciales están marcados «pendiente de validar». Las condiciones definitivas deben ser proporcionadas o aprobadas por BÁRBARO.</Alert>
+        <Alert tone="warning">Los textos iniciales están marcados «pendiente de validar». Las condiciones definitivas deben ser proporcionadas o aprobadas por Barbaro.</Alert>
         <div className="space-y-3">
           {terms.map((t, i) => (
             <div key={t.id ?? `n${i}`} className="rounded-xl border border-line bg-white p-4">

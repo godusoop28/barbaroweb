@@ -4,7 +4,7 @@ import * as React from "react";
 import { use } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Banknote, Pencil, Plus, Truck } from "lucide-react";
+import { ArrowRight, Banknote, FileDown, Pencil, Plus, Ruler, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { date, dateTime, money } from "@/lib/format";
@@ -19,6 +19,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { Thumb } from "@/components/catalog/media";
 import { PaymentForm } from "@/components/commercial/payment-form";
 import { PaymentHistory } from "@/components/commercial/lists";
+import { PdfOptionsDialog } from "@/components/commercial/pdf-options";
 import { useAllSuppliers } from "@/hooks/use-catalog";
 import { useSession } from "@/providers/session";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,7 @@ function OrderStatusTimeline({ status }: { status: OrderStatus }) {
 function BalanceSummary({ o }: { o: OrderDetail }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {[["Total del pedido", money(o.total)], ["Anticipo requerido", money(o.advanceRequired)], ["Cobrado", o.totalPaid != null ? money(o.totalPaid) : "—"], ["Saldo pendiente", o.balance != null ? money(o.balance) : "—"]].map(([l, v], i) => (
+      {[["Total del pedido", money(o.total)], ["Anticipo requerido", money(o.advanceRequired)], ["Pagado", o.totalPaid != null ? money(o.totalPaid) : "—"], ["Saldo pendiente", o.balance != null ? money(o.balance) : "—"]].map(([l, v], i) => (
         <div key={l} className={cn("card px-5 py-4", i === 3 && "border-coffee/30")}>
           <p className="text-xs text-stone">{l}</p><p className="num mt-1 font-serif text-2xl text-coffee">{v}</p>
           {i === 1 && o.advancePending != null && o.advancePending > 0 && <p className="mt-1 text-xs text-warning">Falta {money(o.advancePending)} de anticipo</p>}
@@ -88,7 +89,7 @@ function AssignmentForm({ order, assignment, onDone }: { order: OrderDetail; ass
       <fieldset><legend className="label">Partidas relacionadas</legend>
         <div className="space-y-1.5">{order.items.map((i) => (
           <label key={i.id} className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#402622]" checked={v.itemIds.has(i.id)}
-            onChange={(e) => { const s = new Set(v.itemIds); if (e.target.checked) s.add(i.id); else s.delete(i.id); setV({ ...v, itemIds: s }); }} />{i.productName} <span className="num text-xs text-stone">{i.configCode}</span></label>
+            onChange={(e) => { const s = new Set(v.itemIds); if (e.target.checked) s.add(i.id); else s.delete(i.id); setV({ ...v, itemIds: s }); }} /><span className="num">{i.baseCode}</span> <span className="text-xs text-stone">{i.categoryName}</span></label>
         ))}</div>
       </fieldset>
       <div className="flex justify-end gap-2"><Button variant="outline" onClick={onDone}>Cancelar</Button><Button type="submit" loading={save.isPending}>Guardar</Button></div>
@@ -108,6 +109,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const [voiding, setVoiding] = React.useState<Payment | null>(null);
   const [nextStatus, setNextStatus] = React.useState<OrderStatus | null>(null);
   const [editing, setEditing] = React.useState(false);
+  const [pdfOpen, setPdfOpen] = React.useState(false);
   const [delivery, setDelivery] = React.useState({ estimatedDelivery: "", deliveryAddress: "", notes: "" });
 
   const invalidate = () => { qc.invalidateQueries({ queryKey: ["order", Number(id)] }); qc.invalidateQueries({ queryKey: ["orders"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["payments"] }); };
@@ -129,7 +131,8 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       <PageHeader eyebrow="Pedido" title={o.folio} description={`${o.customerName} · creado ${date(o.createdAt)}${o.quotationFolio ? ` · cotización ${o.quotationFolio}` : ""}`}
         actions={<>
           <StatusBadge label={financialStatus[o.financialStatus].label} tone={financialStatus[o.financialStatus].tone} className="self-center" />
-          {can("CUSTOMER_PAYMENTS_REGISTER") && active && <Button onClick={() => setPayDrawer("customer")}><Banknote className="h-4 w-4" />Registrar cobro</Button>}
+          {can("CUSTOMER_PAYMENTS_REGISTER") && active && <Button onClick={() => setPayDrawer("customer")} disabled={o.balance != null && o.balance <= 0}><Banknote className="h-4 w-4" />REGISTRAR ABONO</Button>}
+          <Button variant="outline" onClick={() => setPdfOpen(true)}><FileDown className="h-4 w-4" />PDF</Button>
           {can("SUPPLIER_PAYMENTS_REGISTER") && active && o.suppliers.length > 0 && <Button variant="outline" onClick={() => setPayDrawer("supplier")}><Truck className="h-4 w-4" />Pagar a proveedor</Button>}
           {canManage && active && <Button variant="outline" onClick={() => { setDelivery({ estimatedDelivery: o.estimatedDelivery ?? "", deliveryAddress: o.deliveryAddress ?? "", notes: o.notes ?? "" }); setEditing(true); }}><Pencil className="h-4 w-4" />Datos de entrega</Button>}
         </>} />
@@ -157,8 +160,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <KeyValue className="col-span-2" label="Observaciones" value={o.notes} />
             </dl></Card>
             <Card title="Importes"><dl className="space-y-2 p-5 text-sm">
+              <div className="flex justify-between"><dt className="text-stone">Productos</dt><dd className="num">{money(o.productsSubtotal)}</dd></div>
+              {o.discountAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Descuentos</dt><dd className="num">−{money(o.discountAmount)}</dd></div>}
+              {o.freightAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Flete</dt><dd className="num">{money(o.freightAmount)}</dd></div>}
+              {o.packagingAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Embalaje</dt><dd className="num">{money(o.packagingAmount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-stone">Subtotal (sin IVA)</dt><dd className="num">{money(o.subtotal)}</dd></div>
-              <div className="flex justify-between"><dt className="text-stone">IVA</dt><dd className="num">{money(o.taxAmount)}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone">{o.applyTax ? `IVA ${o.taxRate}%` : "IVA"}</dt><dd className="num">{o.applyTax ? money(o.taxAmount) : "Sin IVA"}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 font-semibold text-coffee"><dt>Total</dt><dd className="num">{money(o.total)}</dd></div>
               {o.suppliersAgreedTotal != null && <><div className="flex justify-between pt-3"><dt className="text-stone">Costos acordados con proveedores</dt><dd className="num">{money(o.suppliersAgreedTotal)}</dd></div>
                 <div className="flex justify-between"><dt className="text-stone">Pagado a proveedores</dt><dd className="num">{money(o.suppliersPaidTotal)}</dd></div>
@@ -172,8 +179,13 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         { value: "productos", label: "Productos", content: (
           <Card><ul className="divide-y divide-line">{o.items.map((i) => (
             <li key={i.id} className="grid gap-4 p-5 sm:grid-cols-[80px_minmax(0,1fr)_auto]">
-              <Thumb url={i.imageUrl} alt={i.productName} className="h-16 w-20" />
-              <div><p className="font-medium">{i.productName}</p><p className="num text-xs text-taupe">{i.configCode}</p><p className="text-xs text-stone">{i.optionsText}</p>{i.dimensionsText && <p className="text-xs text-stone">Medidas: {i.dimensionsText}</p>}</div>
+              <Thumb url={i.imageUrl} alt={i.baseCode} className="h-16 w-20" />
+              <div><p className="font-medium"><span className="num">{i.baseCode}</span> <span className="text-xs font-normal text-stone">{i.categoryName}</span></p>
+                {i.description && <p className="text-xs text-stone">{i.description}</p>}
+                {(i.custom?.requestedDimensionsText ?? i.dimensionsText) && <p className="text-xs text-stone">Medidas: {i.custom?.requestedDimensionsText ?? i.dimensionsText}</p>}
+                {i.customDimensions && <p className="inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial{i.custom?.originalDimensionsText && ` · original ${i.custom.originalDimensionsText}`}</p>}
+                {i.materialsText && <p className="text-xs text-stone">Materiales: {i.materialsText}</p>}
+                {i.manufacturingTimeText && <p className="text-xs text-stone">Fabricación: {i.manufacturingTimeText}</p>}</div>
               <div className="text-right text-sm"><p className="num">{i.quantity} × {money(i.unitPrice)}</p><p className="num font-semibold">{money(i.netAmount)}</p></div>
             </li>
           ))}</ul></Card>
@@ -181,7 +193,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         { value: "cliente", label: "Cliente", content: (
           <Card><dl className="grid gap-4 p-5 sm:grid-cols-3">
             <KeyValue label="Cliente" value={<Link href={`/clientes/${o.customerId}`} className="text-coffee hover:underline">{o.customerName}</Link>} />
-            <KeyValue label="Teléfono" value={o.customerPhone} /><KeyValue label="Correo" value={o.customerEmail} />
+            <KeyValue label="WhatsApp" value={o.customerWhatsapp} /><KeyValue label="Correo" value={o.customerEmail} />
           </dl></Card>
         ) },
         { value: "proveedores", label: "Proveedores", content: (
@@ -211,11 +223,13 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         ) },
       ]} />
 
-      <Drawer open={!!payDrawer} onOpenChange={(v) => !v && setPayDrawer(null)} title={payDrawer === "customer" ? "Registrar cobro del cliente" : "Registrar pago a proveedor"} description={o.folio}>
+      <Drawer open={!!payDrawer} onOpenChange={(v) => !v && setPayDrawer(null)} title={payDrawer === "customer" ? "Registrar abono del cliente" : "Registrar pago a proveedor"} description={o.folio}>
         {payDrawer && <PaymentForm orderId={o.id} type={payDrawer} balance={o.balance}
           assignments={o.suppliers.filter((a) => a.status !== "CANCELLED").map((a) => ({ id: a.id, label: a.supplierName, balance: a.balance }))}
           onCancel={() => setPayDrawer(null)} onSaved={(p) => { invalidate(); setPayDrawer(null); toast.success("Movimiento registrado", { description: `${p.folio} · ${money(p.amount)}` }); }} />}
       </Drawer>
+      <PdfOptionsDialog open={pdfOpen} onOpenChange={setPdfOpen} kind="orders" id={o.id} folio={o.folio} options={o.pdfOptions ?? {}}
+        onSaved={(opts) => qc.setQueryData(["order", o.id], { ...o, pdfOptions: opts })} />
       <Modal open={assign.open} onOpenChange={(v) => !v && setAssign({ open: false })} title={assign.a ? "Editar asignación" : "Asignar proveedor"} size="lg">
         {assign.open && <AssignmentForm order={o} assignment={assign.a} onDone={() => setAssign({ open: false })} />}
       </Modal>

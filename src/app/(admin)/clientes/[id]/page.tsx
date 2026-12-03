@@ -37,7 +37,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   const c = q.data;
   return (
     <>
-      <PageHeader eyebrow="Cliente" title={c.displayName} description={[c.phone, c.email].filter(Boolean).join(" · ")}
+      <PageHeader eyebrow="Cliente" title={c.displayName} description={[c.whatsapp && `WhatsApp ${c.whatsapp}`, c.email].filter(Boolean).join(" · ")}
         actions={<>
           {!c.active && <StatusBadge label="Inactivo" className="self-center" />}
           {can("QUOTATIONS_CREATE") && c.active && <Button onClick={() => router.push("/cotizaciones/nueva")}><FilePlus2 className="h-4 w-4" />Crear cotización</Button>}
@@ -48,7 +48,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         { value: "general", label: "Información general", content: (
           <Card><dl className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <KeyValue label="Nombre" value={`${c.firstName} ${c.lastName ?? ""}`} /><KeyValue label="Nombre comercial" value={c.tradeName} /><KeyValue label="Razón social" value={c.legalName} />
-            <KeyValue label="Teléfono" value={c.phone} /><KeyValue label="WhatsApp" value={c.whatsapp} /><KeyValue label="Correo" value={c.email} />
+            <KeyValue label="WhatsApp" value={c.whatsapp} /><KeyValue label="Correo" value={c.email} />
             <KeyValue label="Dirección" value={[c.address, c.city, c.state, c.postalCode].filter(Boolean).join(", ")} /><KeyValue label="RFC (informativo)" value={c.rfc} />
             <KeyValue label="Registro" value={dateTime(c.createdAt)} />
           </dl></Card>
@@ -60,7 +60,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         { value: "notas", label: "Observaciones", content: <Card><p className="whitespace-pre-wrap p-5 text-sm">{c.notes ?? "Sin observaciones."}</p></Card> },
       ]} />
       <Modal open={editing} onOpenChange={setEditing} title="Editar cliente" size="lg">
-        <CustomerForm customerId={c.id} initial={{ firstName: c.firstName, lastName: c.lastName ?? "", tradeName: c.tradeName ?? "", legalName: c.legalName ?? "", phone: c.phone ?? "", whatsapp: c.whatsapp ?? "", email: c.email ?? "", address: c.address ?? "", city: c.city ?? "", state: c.state ?? "", postalCode: c.postalCode ?? "", rfc: c.rfc ?? "", taxRegime: c.taxRegime ?? "", taxNotes: c.taxNotes ?? "", notes: c.notes ?? "" }}
+        <CustomerForm customerId={c.id} initial={{ firstName: c.firstName, lastName: c.lastName ?? "", tradeName: c.tradeName ?? "", legalName: c.legalName ?? "", whatsapp: c.whatsapp ?? "", email: c.email ?? "", address: c.address ?? "", city: c.city ?? "", state: c.state ?? "", postalCode: c.postalCode ?? "", rfc: c.rfc ?? "", taxRegime: c.taxRegime ?? "", taxNotes: c.taxNotes ?? "", notes: c.notes ?? "" }}
           onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); toast.success("Cliente actualizado"); }} />
       </Modal>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Desactivar cliente" danger confirmLabel="Desactivar" loading={status.isPending}

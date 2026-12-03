@@ -11,10 +11,10 @@ import { cn } from "@/lib/utils";
 
 function Brand({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/dashboard" className="block px-2 py-1" aria-label="BÁRBARO Interiorismo — inicio">
+    <Link href="/dashboard" className="block px-2 py-1" aria-label="Barbaro Interiorismo — inicio">
       {compact ? <span className="font-serif text-2xl text-coffee">B</span> : (
         <>
-          <span className="block font-serif text-[26px] leading-none tracking-wide text-coffee">BÁRBARO</span>
+          <span className="block font-serif text-[26px] leading-none tracking-wide text-coffee">BARBARO</span>
           <span className="mt-1 block text-[9px] font-medium uppercase tracking-[0.42em] text-stone">Interiorismo</span>
         </>
       )}

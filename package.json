@@ -2,7 +2,7 @@
   "name": "barbarofront",
   "version": "1.0.0",
   "private": true,
-  "description": "Sistema administrativo de BÁRBARO Interiorismo — frontend",
+  "description": "Sistema administrativo de Barbaro Interiorismo — frontend",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

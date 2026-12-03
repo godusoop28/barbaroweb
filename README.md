@@ -1,4 +1,4 @@
-# barbaroweb — Frontend del sistema administrativo de BÁRBARO Interiorismo
+# barbaroweb — Frontend del sistema administrativo de Barbaro Interiorismo
 
 Aplicación interna (Next.js 16 · React 19 · TypeScript estricto · Tailwind CSS 4 · TanStack Query/Table · React Hook Form + Zod · Recharts).
 Consume exclusivamente la API Spring Boot [`barbaroapi`](https://github.com/godusoop28/barbaroapi); no accede a la base de datos.
@@ -35,7 +35,7 @@ Requiere la API en ejecución (ver README de barbaroapi). Usuario demo (sólo pe
 1. Importa este repositorio en Vercel (framework: Next.js, sin cambios de build).
 2. Variables de entorno (Production y Preview):
    - `API_BASE_URL` = URL pública HTTPS de la API en Render (ej. `https://barbaroapi.onrender.com`). **Sin** `NEXT_PUBLIC_`.
-   - `NEXT_PUBLIC_APP_NAME` = `BÁRBARO Interiorismo`
+   - `NEXT_PUBLIC_APP_NAME` = `Barbaro Interiorismo`
    - `NEXT_PUBLIC_APP_URL` = dominio asignado por Vercel.
 3. En la API (Render) configura `FRONTEND_URL` y `ALLOWED_ORIGINS` con el dominio de Vercel.
 
