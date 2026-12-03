@@ -53,7 +53,7 @@ function Products() {
     { accessorKey: "categoryName", header: "Categoría", cell: ({ getValue }) => <span className="text-stone">{getValue<string>()}</span> },
     { id: "dims", header: "Medidas", cell: ({ row }) => <span className="text-xs text-stone">{row.original.dimensionsText ?? "—"}</span> },
     { id: "mats", header: "Materiales", cell: ({ row }) => row.original.materialsCount || "—" },
-    { id: "price", header: "Precio (sin IVA)", cell: ({ row }) => row.original.priceReady && row.original.unitPrice != null ? <span className="num">{money(row.original.unitPrice)}</span> : <span className="text-xs text-stone">Pendiente de configuración de costos</span> },
+    { id: "price", header: "Precio (sin IVA)", cell: ({ row }) => row.original.priceReady && row.original.unitPrice != null ? <span className="num">{money(row.original.unitPrice)}</span> : <span className="text-xs text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span> },
     { id: "status", header: "Estado", cell: ({ row }) => <StatusBadge label={row.original.active ? "Activo" : "Inactivo"} tone={row.original.active ? "success" : "neutral"} /> },
   ];
 
@@ -100,7 +100,7 @@ function Products() {
                       <p className="text-xs text-stone">{p.categoryName}</p>
                       <p className="num mt-0.5 font-serif text-lg text-coffee">{p.baseCode}</p>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs text-stone">{p.priceReady && p.unitPrice != null ? money(p.unitPrice) : "Precio pendiente"}</span>
+                        <span className="text-xs text-stone">{p.priceReady && p.unitPrice != null ? money(p.unitPrice) : "PENDIENTE DE CONFIGURACIÓN DE COSTOS"}</span>
                         {!p.active && <StatusBadge label="Inactivo" />}
                       </div>
                     </div>

@@ -20,6 +20,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { ImageGallery, Thumb } from "@/components/catalog/media";
 import { PriceBreakdown } from "@/components/catalog/price-breakdown";
 import { ImagesEditor, SuppliersEditor } from "@/components/catalog/product-editors";
+import { CatalogSourcePanel } from "@/components/catalog/catalog-source";
 import { useSession } from "@/providers/session";
 import { PENDING_ITEM_KEY } from "@/lib/constants";
 import { toNumberOrNull } from "@/lib/utils";
@@ -90,8 +91,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   <dl className="grid grid-cols-2 gap-4 p-5">
                     <KeyValue label="Precio calculado (sin IVA)" value={p.pricing.valid && p.pricing.unitPrice != null ? <span className="num text-lg font-semibold text-coffee">{money(p.pricing.unitPrice)}</span> : <span className="text-sm text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span>} />
                     {p.costsVisible && <>
-                      <KeyValue label="Costo de materiales" value={money(p.pricing.materialsCost)} />
-                      <KeyValue label="Costo total" value={money(p.pricing.totalCost)} />
+                      <KeyValue label="Costo de materiales" value={p.pricing.valid ? money(p.pricing.materialsCost) : <span className="text-sm text-warning">Pendiente</span>} />
+                      <KeyValue label="Costo total" value={p.pricing.valid ? money(p.pricing.totalCost) : <span className="text-sm text-warning">Pendiente</span>} />
                       <KeyValue label="Estrategia" value={p.markupStrategy ? `${markupStrategy[p.markupStrategy]} ${percent(p.markupPercent)}` : "Configuración general"} />
                       <KeyValue label="Embalaje" value={`${money(p.packagingCost)} · ${chargeMode[p.packagingMode]}`} />
                       <KeyValue label="Flete" value={`${money(p.freightCost)} · ${chargeMode[p.freightMode]}`} />
@@ -113,6 +114,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         { value: "simular", label: "Calcular precio", content: <PriceSimulator product={p} /> },
         { value: "fotos", label: "Fotografías", content: <Card><ImagesEditor product={p} editable={editable} /></Card> },
         { value: "proveedores", label: "Proveedores", content: <Card><SuppliersEditor product={p} editable={editable} /></Card> },
+        { value: "catalogo", label: "Catálogo", content: <CatalogSourcePanel productId={p.id} /> },
       ]} />
 
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Desactivar producto" danger confirmLabel="Desactivar" loading={status.isPending}

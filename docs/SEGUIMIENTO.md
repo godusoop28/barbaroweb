@@ -31,3 +31,11 @@
 ## Repositorios
 - API: https://github.com/godusoop28/barbaroapi
 - Web: https://github.com/godusoop28/barbaroweb
+
+## Carga inicial de datos reales del catálogo (3 dic 2026)
+
+- Pestaña **Catálogo** en el detalle del producto: ficha de origen (página, código original, texto), precios publicados
+  como referencia sin IVA (con estado; los ambiguos aparecen «Por confirmar»), materiales mencionados y datos pendientes.
+- Sin costos configurados se muestra «PENDIENTE DE CONFIGURACIÓN DE COSTOS» (lista y detalle) y los costos aparecen
+  como «Pendiente», nunca $0.
+- Pruebas E2E de catálogo ajustadas para buscar por código (con el catálogo cargado hay varias páginas de productos).

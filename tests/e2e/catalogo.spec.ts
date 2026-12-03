@@ -5,7 +5,7 @@ test.use({ storageState: ADMIN_STATE });
 
 test("filtros y vista de tarjetas en productos", async ({ page }) => {
   await page.goto("/dashboard");
-  await page.goto("/productos");
+  await page.goto("/productos?q=SOF-001");  // búsqueda: con el catálogo real cargado hay varias páginas
   await expect(page.getByText("SOF-001-3P", { exact: true }).first()).toBeVisible();
   await page.getByLabel("Categoría").selectOption({ label: "Sofás" });
   await expect(page.getByText("SOF-001-3P", { exact: true }).first()).toBeVisible();
@@ -16,7 +16,7 @@ test("filtros y vista de tarjetas en productos", async ({ page }) => {
 
 test("calcular precio con medida especial", async ({ page }) => {
   await page.goto("/dashboard");
-  await page.goto("/productos");
+  await page.goto("/productos?q=SOF-001-3P");
   await page.getByText("SOF-001-3P", { exact: true }).first().click();
   await page.getByRole("tab", { name: /Materiales/ }).click();
   await expect(page.getByText("Nogal").first()).toBeVisible();
@@ -32,7 +32,7 @@ test("ventas no recibe costos", async ({ browser }) => {
   const context = await browser.newContext({ storageState: VENTAS_STATE });
   const page = await context.newPage();
   await page.goto("/dashboard");
-  await page.goto("/productos");
+  await page.goto("/productos?q=SAC-001");
   await page.getByText("SAC-001", { exact: true }).first().click();
   await page.getByRole("tab", { name: "Calcular precio" }).click();
   await page.getByRole("button", { name: "Calcular", exact: true }).click();

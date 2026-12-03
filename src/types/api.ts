@@ -165,3 +165,18 @@ export type Commercial = { currency: string; taxRate: number; markupStrategy?: s
 export type Term = { id?: number; title: string; body: string; sortOrder?: number; active: boolean };
 export type DocumentTemplates = { quotationPrefix: string; quotationPadding: number; quotationNext: number; orderPrefix: string; orderPadding: number; orderNext: number; footerNote?: string; terms: Term[] };
 export type AuditEntry = { id: number; userId?: number; userEmail?: string; action: string; entityType: string; entityId?: string; description: string; beforeData?: string; afterData?: string; createdAt: string };
+
+// ---------------------------------------------------------------- Origen en el catálogo publicado (sólo lectura)
+export interface CatalogSource {
+  source: {
+    document: string; page?: number; originalCatalogCode?: string; presentationLabel?: string; originalText?: string;
+    upholstery?: string; notes: string[]; flags: string[]; pending: string[]; imageNote?: string; batch?: number;
+  } | null;
+  /** Precios publicados (sin IVA): referencia histórica, nunca costo ni precio operativo. */
+  priceReferences: {
+    id: number; document: string; page?: number; originalCatalogCode?: string; presentationLabel?: string; materialCondition?: string;
+    referencePriceMxn?: number | null; originalText: string; taxIncluded: boolean;
+    verificationStatus: "EXTRACTED" | "VERIFIED" | "PENDING_CONFIRMATION" | "CONFIRMED_BY_BARBARO"; sourceNotes?: string;
+  }[];
+  identifiedMaterials: { materialId: number; name: string; typeName: string; role?: string; alternativeGroup?: string; pricePending: boolean }[];
+}
