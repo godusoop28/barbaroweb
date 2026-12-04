@@ -9,8 +9,11 @@ import { Calculator, Copy, FilePlus2, MoreHorizontal, Pencil, Power } from "luci
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { dateTime, money, number, percent } from "@/lib/format";
-import { adjustmentMethod, chargeMode, dimensionLabel, markupStrategy, optionKind, optionPricing, pricingMode, priceStatus, referenceSource, scalingLabel, unitName } from "@/lib/labels";
-import type { CustomDimensionsRequest, PricingResponse, ProductDetail } from "@/types/api";
+import {
+  adjustmentMethod, chargeMode, costMethod, customPriceMode, dimensionLabel, itemScaling, markupStrategy, materialCostMode, optionKind, optionPricing, priceMethod,
+  pricingMode, priceStatus, referenceSource, scalingLabel, unitName,
+} from "@/lib/labels";
+import type { CustomDimensionsRequest, CustomPriceMode, LineOverrides, PricingResponse, ProductDetail } from "@/types/api";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, EmptyState, ErrorState, KeyValue, LoadingSkeleton, StatusBadge } from "@/components/ui/feedback";
@@ -87,24 +90,41 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     <KeyValue label="Registrado por" value={p.createdByName} />
                   </dl>
                 </Card>
-                <Card title="Precio">
+                <Card title="Precio y costos" actions={<div className="flex flex-wrap gap-1.5">
+                  {p.costsVisible && <StatusBadge label={`Costo: ${costMethod[p.costMethod]?.short ?? p.costMethod}`} tone="neutral" />}
+                  <StatusBadge label={`Precio: ${priceMethod[p.priceMethod]?.short ?? p.priceMethod}`} tone={p.priceMethod === "MANUAL" ? "accent" : "neutral"} />
+                </div>}>
                   <dl className="grid grid-cols-2 gap-4 p-5">
-                    <KeyValue label="Modalidad" value={pricingMode[p.pricingMode]?.label ?? "Calculado"} />
-                    {p.pricingMode !== "COST_PLUS" && <KeyValue label={p.pricingMode === "FIXED_PRICE" ? "Precio fijo" : "Precio base"} value={p.basePrice != null ? money(p.basePrice) : <span className="text-sm text-warning">Pendiente</span>} />}
-                    <KeyValue label="Precio de la configuración predeterminada (sin IVA)" value={p.pricing.valid && p.pricing.unitPrice != null ? <span className="num text-lg font-semibold text-coffee">{money(p.pricing.unitPrice)}</span> : <span className="text-sm text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span>} />
+                    {p.priceMethod !== "MANUAL" && <KeyValue label="Modalidad" value={pricingMode[p.pricingMode]?.label ?? "Calculado"} />}
+                    {p.priceMethod !== "MANUAL" && p.pricingMode !== "COST_PLUS" && <KeyValue label={p.pricingMode === "FIXED_PRICE" ? "Precio fijo" : "Precio base"} value={p.basePrice != null ? money(p.basePrice) : <span className="text-sm text-warning">Pendiente</span>} />}
+                    <KeyValue label={p.priceMethod === "MANUAL" ? "Precio de venta establecido (sin IVA)" : "Precio de la configuración predeterminada (sin IVA)"}
+                      value={p.pricing.valid && p.pricing.unitPrice != null ? <span className="num text-lg font-semibold text-coffee">{money(p.pricing.unitPrice)}</span> : <span className="text-sm text-warning">PENDIENTE DE CONFIGURACIÓN</span>} />
                     {p.costsVisible && <>
+                      <KeyValue label="Precio sugerido" value={p.pricing.suggestedPrice != null ? money(p.pricing.suggestedPrice) : <span className="text-sm text-stone">No disponible</span>} />
                       <KeyValue label="Mano de obra fija" value={p.pricing.laborCost != null ? money(p.pricing.laborCost) : "—"} />
                       <KeyValue label="Opciones predeterminadas" value={p.pricing.optionsCost != null ? money(p.pricing.optionsCost) : "—"} />
-                      <KeyValue label="Materiales fijos" value={p.pricing.valid ? money(p.pricing.materialsCost) : <span className="text-sm text-warning">Pendiente</span>} />
-                      <KeyValue label="Costo total" value={p.pricing.valid ? money(p.pricing.totalCost) : <span className="text-sm text-warning">Pendiente</span>} />
+                      <KeyValue label="Materiales fijos" value={money(p.pricing.materialsCost)} />
+                      <KeyValue label="Presupuestos y costos manuales" value={money(p.pricing.costItemsCost)} />
+                      <KeyValue label="Costo total" value={p.pricing.costKnown && p.pricing.totalCost != null ? money(p.pricing.totalCost) : <span className="text-sm text-warning">Costo pendiente</span>} />
+                      <KeyValue label="Ganancia estimada" value={p.pricing.estimatedProfit != null
+                        ? <span className={p.pricing.estimatedProfit < 0 ? "num text-danger" : "num"}>{money(p.pricing.estimatedProfit)}</span>
+                        : <span className="text-sm text-stone">No disponible</span>} />
+                      <KeyValue label="Incremento real sobre costo" value={p.pricing.estimatedMarkupPercent != null ? percent(p.pricing.estimatedMarkupPercent) : "No disponible"} />
+                      <KeyValue label="Margen real sobre venta" value={p.pricing.estimatedMarginPercent != null ? percent(p.pricing.estimatedMarginPercent) : "No disponible"} />
                       <KeyValue label="Estrategia" value={p.markupStrategy ? `${markupStrategy[p.markupStrategy]} ${percent(p.markupPercent)}` : "Configuración general"} />
                       <KeyValue label="Emplaye" value={`${money(p.packagingCost)} · ${chargeMode[p.packagingMode]}${p.packagingAdjustable ? " · ajustable" : ""}`} />
                       <KeyValue label="Flete" value={`${money(p.freightCost)} · ${chargeMode[p.freightMode]}${p.freightAdjustable ? " · ajustable" : ""}`} />
-                      {cd.enabled && cd.referenceCostSource === "SUPPLIER" && <KeyValue label="Costo del proveedor" value={money(cd.supplierReferenceCost)} />}
+                      {(p.logisticsCost ?? 0) > 0 && <KeyValue label="Flete y emplaye (juntos)" value={`${money(p.logisticsCost)} · ${chargeMode[p.logisticsMode]}`} />}
+                      {cd.enabled && cd.referenceCostSource === "SUPPLIER" && p.costMethod === "AUTOMATIC" && <KeyValue label="Costo del proveedor" value={money(cd.supplierReferenceCost)} />}
+                      {p.costValidation === "FILE_PENDING_VALIDATION" && <KeyValue className="col-span-2" label="Origen de los datos económicos" value={<span className="text-sm text-warning">Tomados de archivo, pendientes de validar{p.economicSource ? ` · ${p.economicSource}` : ""}</span>} />}
                     </>}
                   </dl>
                   {!p.pricing.valid && p.pricing.errors.length > 0 && (
                     <div className="px-5 pb-5"><Alert tone="warning"><ul className="list-disc pl-5">{p.pricing.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert></div>
+                  )}
+                  {p.pricing.valid && p.pricing.warnings.length > 0 && (
+                    <div className="px-5 pb-5"><Alert tone={p.pricing.warnings.some((w) => w.code === "NEGATIVE_PROFIT") ? "danger" : "warning"}>
+                      <ul className="list-disc pl-5">{p.pricing.warnings.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert></div>
                   )}
                   {p.legacy && (p.legacy.baseCost != null || p.legacy.fixedPrice != null) && (
                     <p className="px-5 pb-4 text-xs text-stone">Referencia histórica (sólo lectura): {p.legacy.name ?? ""} {p.legacy.baseCost != null && `· costo base ${money(p.legacy.baseCost)}`} {p.legacy.fixedPrice != null && `· precio fijo ${money(p.legacy.fixedPrice)}`}</p>
@@ -116,6 +136,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         },
         { value: "configuracion", label: "Mano de obra y opciones", content: <ConfigurationView product={p} /> },
         { value: "materiales", label: `Materiales fijos (${p.materials.length})`, content: <Card><MaterialsTable product={p} /></Card> },
+        ...(p.costsVisible ? [{ value: "costos", label: `Presupuestos (${p.costItems.length})`, content: <Card><CostItemsView product={p} /></Card> }] : []),
         { value: "simular", label: "Calcular precio", content: <PriceSimulator product={p} /> },
         { value: "fotos", label: "Fotografías", content: <Card><ImagesEditor product={p} editable={editable} /></Card> },
         { value: "proveedores", label: "Proveedores", content: <Card><SuppliersEditor product={p} editable={editable} /></Card> },
@@ -135,7 +156,7 @@ function MaterialsTable({ product }: { product: ProductDetail }) {
       <table className="w-full text-sm">
         <thead className="bg-ivory text-left text-xs text-stone">
           <tr><th className="px-4 py-2" /><th className="px-4 py-2">Material</th><th className="px-4 py-2">Tipo</th><th className="px-4 py-2 text-right">Cantidad / costeo</th><th className="px-4 py-2">Medida especial</th>
-            {product.costsVisible && <><th className="px-4 py-2 text-right">Precio unitario</th><th className="px-4 py-2 text-right">Importe</th></>}<th className="px-4 py-2">Estado</th></tr>
+            {product.costsVisible && <><th className="px-4 py-2">En el costo</th><th className="px-4 py-2 text-right">Precio unitario</th><th className="px-4 py-2 text-right">Importe</th></>}<th className="px-4 py-2">Estado</th></tr>
         </thead>
         <tbody className="divide-y divide-line">
           {product.materials.map((m) => (
@@ -143,18 +164,59 @@ function MaterialsTable({ product }: { product: ProductDetail }) {
               <td className="px-4 py-2"><Thumb url={m.image?.url} alt={m.name} className="h-9 w-9" /></td>
               <td className="px-4 py-2">{m.name}{m.ruleSummary && <span className="block text-xs text-stone">{m.ruleSummary}</span>}</td>
               <td className="px-4 py-2 text-stone">{m.materialTypeName}</td>
-              <td className="num px-4 py-2 text-right">{m.costBasis === "PER_PRODUCT"
-                ? <span className="font-sans text-xs text-stone">Precio del carpintero por mueble</span>
-                : <>{number(m.quantity ?? 0)} {m.unitCode}</>}</td>
-              <td className="px-4 py-2 text-xs text-stone">{scalingLabel[m.scaling]}</td>
-              {product.costsVisible && <><td className="num px-4 py-2 text-right">{m.costBasis === "PER_PRODUCT" ? "—" : m.unitPrice != null ? money(m.unitPrice) : "—"}</td><td className="num px-4 py-2 text-right">{m.amount != null ? money(m.amount) : "—"}</td></>}
-              <td className="px-4 py-2">{!m.materialActive ? <StatusBadge label="Material inactivo" tone="danger" /> : m.costBasis === "PER_PRODUCT" && m.priceStatus === "PENDING"
-                ? <StatusBadge label="Falta precio del carpintero" tone="warning" /> : <StatusBadge {...priceStatus[m.priceStatus]} />}</td>
+              <td className="num px-4 py-2 text-right">{m.costMode === "MANUAL" ? <span className="font-sans text-xs text-stone">Importe por mueble</span>
+                : m.quantity != null ? `${number(m.quantity)} ${m.unitCode}` : "—"}</td>
+              <td className="px-4 py-2 text-xs text-stone">{m.costMode === "AUTOMATIC" || m.costMode === "MANUAL" ? scalingLabel[m.scaling] : "—"}</td>
+              {product.costsVisible && <>
+                <td className="px-4 py-2 text-xs">{materialCostMode[m.costMode]?.label ?? m.costMode}
+                  {m.costMode === "INCLUDED" && m.includedInCostItemId && <span className="block text-stone">en «{product.costItems.find((c) => c.id === m.includedInCostItemId)?.concept ?? "presupuesto"}»</span>}</td>
+                <td className="num px-4 py-2 text-right">{m.costMode === "AUTOMATIC" && m.unitPrice != null ? money(m.unitPrice) : "—"}</td>
+                <td className="num px-4 py-2 text-right">{m.counted && m.amount != null ? money(m.amount) : "—"}</td>
+              </>}
+              <td className="px-4 py-2">{!m.materialActive ? <StatusBadge label="Material inactivo" tone="danger" />
+                : m.costMode === "INCLUDED" || m.costMode === "INFORMATIVE" ? <StatusBadge label="No se suma" tone="neutral" />
+                : m.costMode === "MANUAL" ? <StatusBadge label={m.priceStatus === "PENDING" ? "Falta el importe del mueble" : "Importe por mueble"} tone={m.priceStatus === "PENDING" ? "warning" : "success"} />
+                : <StatusBadge {...priceStatus[m.priceStatus]} />}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="px-4 py-3 text-xs text-stone">Unidades: {[...new Set(product.materials.filter((m) => m.costBasis !== "PER_PRODUCT").map((m) => m.unitCode))].map((u) => `${u} = ${unitName[u] ?? u}`).join(" · ")}</p>
+    </div>
+  );
+}
+
+/** Presupuestos de proveedores y costos de fabricación (sólo con permiso de costos). */
+function CostItemsView({ product }: { product: ProductDetail }) {
+  if (!product.costItems.length) {
+    return <EmptyState title="Sin presupuestos" description={product.costMethod === "AUTOMATIC" ? "Este producto calcula su costo con materiales." : "Edita el producto para agregar presupuestos de proveedores o costos de fabricación."} />;
+  }
+  const total = product.costItems.filter((c) => c.active).reduce((t, c) => t + (c.total ?? 0), 0);
+  return (
+    <div className="overflow-x-auto">
+      {product.costMethod === "AUTOMATIC" && <div className="p-4"><Alert tone="info">El producto usa el método automático: estos presupuestos no se suman.</Alert></div>}
+      <table className="w-full text-sm">
+        <thead className="bg-ivory text-left text-xs text-stone">
+          <tr><th className="px-4 py-2">Concepto</th><th className="px-4 py-2">Proveedor</th><th className="px-4 py-2 text-right">Importe</th><th className="px-4 py-2 text-right">Cant.</th>
+            <th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2">Con otra medida</th><th className="px-4 py-2">Presupuesto</th><th className="px-4 py-2">Estado</th></tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {product.costItems.map((c) => (
+            <tr key={c.id} className={c.active ? undefined : "opacity-50"}>
+              <td className="px-4 py-2">{c.concept}{c.notes && <span className="block text-xs text-stone">{c.notes}</span>}</td>
+              <td className="px-4 py-2">{c.supplierId ? <Link className="text-coffee underline-offset-2 hover:underline" href={`/proveedores/${c.supplierId}`}>{c.supplierName}</Link> : <span className="text-stone">—</span>}</td>
+              <td className="num px-4 py-2 text-right">{c.amount != null ? money(c.amount) : <span className="text-warning">Pendiente</span>}</td>
+              <td className="num px-4 py-2 text-right">{number(c.quantity)}</td>
+              <td className="num px-4 py-2 text-right">{c.total != null ? money(c.total) : "—"}</td>
+              <td className="px-4 py-2 text-xs text-stone">{itemScaling[c.scaling]}</td>
+              <td className="px-4 py-2 text-xs text-stone">{[c.budgetDate, c.budgetReference].filter(Boolean).join(" · ") || "—"}</td>
+              <td className="px-4 py-2">{c.validationStatus === "FILE_PENDING_VALIDATION" ? <StatusBadge label="Del archivo · por validar" tone="warning" /> : <StatusBadge label="Confirmado" tone="success" />}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr className="border-t border-line font-medium"><td className="px-4 py-2" colSpan={4}>Total de presupuestos</td><td className="num px-4 py-2 text-right">{money(total)}</td><td colSpan={3} /></tr></tfoot>
+      </table>
+      <p className="px-4 py-3 text-xs text-stone">Son presupuestos de referencia para calcular el costo: no son órdenes de trabajo ni pagos a proveedores.</p>
     </div>
   );
 }
@@ -170,15 +232,20 @@ function PriceSimulator({ product }: { product: ProductDetail }) {
   const [unit, setUnit] = React.useState(product.dimensionUnit === "cm" ? "m" : product.dimensionUnit);
   const [measure, setMeasure] = React.useState("");
   const [result, setResult] = React.useState<PricingResponse | null>(null);
+  const [priceMode, setPriceMode] = React.useState<CustomPriceMode | "">("");
+  const [special, setSpecial] = React.useState("");
+  const canSpecial = can("QUOTATIONS_DISCOUNT") || can("PRICING_MANAGE");
   const custom: CustomDimensionsRequest | null = useCustom && toNumberOrNull(measure) !== null ? { unit, [refKey]: toNumberOrNull(measure) } : null;
+  const overrides: LineOverrides | null = priceMode === "SPECIAL" ? { customPriceMode: "SPECIAL", specialUnitPrice: toNumberOrNull(special) }
+    : priceMode && custom ? { customPriceMode: priceMode } : null;
   const calc = useMutation({
-    mutationFn: () => api<PricingResponse>("/pricing/calculate", { method: "POST", body: { productId: product.id, quantity: Number(quantity) || 1, applyTax, customDimensions: custom } }),
+    mutationFn: () => api<PricingResponse>("/pricing/calculate", { method: "POST", body: { productId: product.id, quantity: Number(quantity) || 1, applyTax, customDimensions: custom, overrides } }),
     meta: { silent: true },
     onSuccess: setResult,
     onError: (e: ApiError) => toast.error("No se pudo calcular", { description: e.message }),
   });
   const addToQuotation = () => {
-    sessionStorage.setItem(PENDING_ITEM_KEY, JSON.stringify({ productId: product.id, quantity: Number(quantity) || 1, customDimensions: custom }));
+    sessionStorage.setItem(PENDING_ITEM_KEY, JSON.stringify({ productId: product.id, quantity: Number(quantity) || 1, customDimensions: custom, overrides }));
     router.push("/cotizaciones/nueva");
   };
   return (
@@ -201,6 +268,17 @@ function PriceSimulator({ product }: { product: ProductDetail }) {
               )}
             </div>
           ) : <p className="text-xs text-stone">Este producto no admite medidas personalizadas.</p>}
+          {(product.priceMethod === "MANUAL" && useCustom || canSpecial) && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Precio de la partida" hint={priceMode ? customPriceMode[priceMode]?.help : product.priceMethod === "MANUAL" && useCustom ? "Por omisión: recalcular si el costo está completo; si no, ajustar el precio establecido." : undefined}>
+                <Select value={priceMode} onChange={(e) => setPriceMode(e.target.value as CustomPriceMode | "")}>
+                  <option value="">{product.priceMethod === "MANUAL" ? "Precio establecido del producto" : "Precio automático"}</option>
+                  {Object.entries(customPriceMode).filter(([k]) => (k === "SPECIAL" ? canSpecial : product.priceMethod === "MANUAL" && useCustom)).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
+                </Select>
+              </Field>
+              {priceMode === "SPECIAL" && <Field label="Precio especial (sin IVA)"><Input type="number" min={0} step="0.01" value={special} onChange={(e) => setSpecial(e.target.value)} /></Field>}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => calc.mutate()} loading={calc.isPending} disabled={useCustom && !custom}><Calculator className="h-4 w-4" />Calcular</Button>
             {can("QUOTATIONS_CREATE") && product.active && <Button variant="outline" onClick={addToQuotation} disabled={useCustom && !custom}><FilePlus2 className="h-4 w-4" />Agregar a nueva cotización</Button>}

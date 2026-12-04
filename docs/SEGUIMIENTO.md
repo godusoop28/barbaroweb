@@ -42,3 +42,8 @@
 - 3 dic 2026: primera tanda del catálogo cargada en Render (98 productos, sin fotografías); visible en Productos y en la pestaña «Catálogo».
 - 4 dic 2026: en Editar → Materiales, la madera y la carpintería se capturan con «Precio del carpintero» por mueble
   (sin cantidad). El detalle muestra «Precio del carpintero por mueble» y, si falta, «Falta precio del carpintero».
+- 4 dic 2026: método de costo (automático / manual / mixto) y método de precio (automático / establecido) independientes.
+  Ficha del producto con «Presupuestos y costos de fabricación» (varios proveedores), participación de cada material
+  (calcular, importe por mueble, incluido en un presupuesto, informativo), flete y embalaje combinados, precio sugerido
+  vs. precio de venta y resumen económico. Filtros por método y configuración en Productos; pestaña «Presupuestos en
+  productos» en Proveedores; personalización de partidas en cotizaciones (tela, consumo, presupuestos, precio especial).

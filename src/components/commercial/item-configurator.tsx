@@ -2,11 +2,14 @@
 
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Lock } from "lucide-react";
+import { Check, ChevronDown, Lock, SlidersHorizontal } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { money, number } from "@/lib/format";
-import { dimensionLabel, pricingMode, unitName } from "@/lib/labels";
-import type { Candidate, Configurator, ConfiguratorOption, CustomDimensionsRequest, PricingResponse, ProductDetail, Selection } from "@/types/api";
+import { customPriceMode, dimensionLabel, pricingMode, unitName } from "@/lib/labels";
+import type {
+  Candidate, Configurator, ConfiguratorOption, CustomDimensionsRequest, CustomPriceMode, LineOverrides, PricingResponse, ProductDetail, Selection,
+} from "@/types/api";
+import { useAllMaterials } from "@/hooks/use-catalog";
 import { cn, toNumberOrNull } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Alert, StatusBadge } from "@/components/ui/feedback";
@@ -19,16 +22,31 @@ import { useSession } from "@/providers/session";
 
 export type ItemDraft = {
   productId: number; quantity: number; customDimensions: CustomDimensionsRequest | null; selections?: Selection[];
-  freightAmount?: number | null; packagingAmount?: number | null; manualUnitPrice?: number | null; editKey?: string;
+  freightAmount?: number | null; packagingAmount?: number | null; manualUnitPrice?: number | null; overrides?: LineOverrides | null; editKey?: string;
 };
 
 export type ConfiguredItem = {
   productId: number; quantity: number; customDimensions: CustomDimensionsRequest | null; selections: Selection[];
-  freightAmount: number | null; packagingAmount: number | null; manualUnitPrice: number | null;
+  freightAmount: number | null; packagingAmount: number | null; manualUnitPrice: number | null; overrides: LineOverrides | null;
   baseCode: string; categoryName?: string; imageUrl?: string; dimensionsText?: string; unitPrice: number; optionsText?: string;
 };
 
 const norm = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Ajuste avanzado de un material fijo en la partida (clave = material original). */
+type MatEdit = { replacementMaterialId: string; quantity: string };
+
+function buildOverrides(mats: Record<number, MatEdit>, items: Record<number, string>, mode: CustomPriceMode | "", special: string): LineOverrides | null {
+  const materials = Object.entries(mats)
+    .map(([id, m]) => ({ materialId: Number(id), replacementMaterialId: m.replacementMaterialId ? Number(m.replacementMaterialId) : null, quantity: toNumberOrNull(m.quantity) }))
+    .filter((m) => m.replacementMaterialId || m.quantity);
+  const costItems = Object.entries(items).filter(([, a]) => toNumberOrNull(a) !== null).map(([id, a]) => ({ costItemId: Number(id), amount: toNumberOrNull(a)! }));
+  const o: LineOverrides = {
+    materials: materials.length ? materials : null, costItems: costItems.length ? costItems : null,
+    customPriceMode: mode || null, specialUnitPrice: mode === "SPECIAL" ? toNumberOrNull(special) : null,
+  };
+  return o.materials || o.costItems || o.customPriceMode ? o : null;
+}
 
 /**
  * Personalización de una partida. Dos secciones: mano de obra fija (bloqueada) y personalización (sólo las opciones
@@ -39,6 +57,8 @@ export function ItemConfigurator({ draft, onClose, onConfirm, applyTax }: {
 }) {
   const { can } = useSession();
   const canManual = can("PRICING_MANAGE");
+  const canCosts = can("COSTS_VIEW");
+  const canSpecial = can("QUOTATIONS_DISCOUNT") || can("PRICING_MANAGE");
   const product = useQuery({ queryKey: ["product", draft.productId], queryFn: () => api<ProductDetail>(`/products/${draft.productId}`) });
   const config = useQuery({ queryKey: ["configurator", draft.productId], queryFn: () => api<Configurator>(`/pricing/configurator/${draft.productId}`) });
   const p = product.data;
@@ -56,6 +76,15 @@ export function ItemConfigurator({ draft, onClose, onConfirm, applyTax }: {
   const [packaging, setPackaging] = React.useState(draft.packagingAmount != null ? String(draft.packagingAmount) : "");
   const [manual, setManual] = React.useState(draft.manualUnitPrice != null);
   const [manualPrice, setManualPrice] = React.useState(draft.manualUnitPrice != null ? String(draft.manualUnitPrice) : "");
+  // Ajustes avanzados (sustitución de materiales fijos, presupuestos de la partida, precio especial o ajustado a la medida)
+  const o0 = draft.overrides;
+  const [showAdvanced, setShowAdvanced] = React.useState(!!o0);
+  const [mats, setMats] = React.useState<Record<number, MatEdit>>(() => Object.fromEntries((o0?.materials ?? []).map((m) => [m.materialId, {
+    replacementMaterialId: m.replacementMaterialId ? String(m.replacementMaterialId) : "", quantity: m.quantity != null ? String(m.quantity) : "" }])));
+  const [itemAmounts, setItemAmounts] = React.useState<Record<number, string>>(() => Object.fromEntries((o0?.costItems ?? []).map((x) => [x.costItemId, String(x.amount)])));
+  const [priceMode, setPriceMode] = React.useState<CustomPriceMode | "">(o0?.customPriceMode ?? "");
+  const [special, setSpecial] = React.useState(o0?.specialUnitPrice != null ? String(o0.specialUnitPrice) : "");
+  const allMaterials = useAllMaterials(showAdvanced);
 
   // Predeterminados de las opciones no elegidas aún
   React.useEffect(() => {
@@ -71,21 +100,22 @@ export function ItemConfigurator({ draft, onClose, onConfirm, applyTax }: {
   const custom: CustomDimensionsRequest | null = useCustom && toNumberOrNull(measure) !== null ? { unit, [refKey]: toNumberOrNull(measure) } : null;
   const freightAmount = c?.freight.adjustable && freight !== "" ? toNumberOrNull(freight) : null;
   const packagingAmount = c?.packaging.adjustable && packaging !== "" ? toNumberOrNull(packaging) : null;
-  const body = JSON.stringify({ productId: draft.productId, quantity: Math.max(1, Number(quantity) || 1), applyTax, customDimensions: custom, selections, freightAmount, packagingAmount });
+  const overrides = buildOverrides(mats, itemAmounts, priceMode === "PROPORTIONAL" || priceMode === "RECALCULATE" ? (custom ? priceMode : "") : priceMode, special);
+  const body = JSON.stringify({ productId: draft.productId, quantity: Math.max(1, Number(quantity) || 1), applyTax, customDimensions: custom, selections, freightAmount, packagingAmount, overrides });
   const calc = useQuery({
     queryKey: ["calc", body], enabled: !!p && !!c && (!useCustom || !!custom), retry: false, placeholderData: (x) => x,
     queryFn: () => api<PricingResponse>("/pricing/calculate", { method: "POST", body: JSON.parse(body) }),
   });
   const r = calc.data;
   const missingRequired = (c?.options ?? []).filter((o) => o.required && choice[o.id] == null);
-  const manualValue = manual ? toNumberOrNull(manualPrice) : null;
+  const manualValue = manual && priceMode !== "SPECIAL" ? toNumberOrNull(manualPrice) : null;
   const unitPrice = manualValue ?? r?.unitPrice ?? 0;
-  const canConfirm = !!p && !!r && r.valid && !calc.isFetching && missingRequired.length === 0 && (!manual || (manualValue ?? 0) > 0);
+  const canConfirm = !!p && !!r && r.valid && !calc.isFetching && missingRequired.length === 0 && (!manual || priceMode === "SPECIAL" || (manualValue ?? 0) > 0);
 
   const confirm = () => {
     if (!p || !r) return;
     onConfirm({
-      productId: p.id, quantity: Math.max(1, Number(quantity) || 1), customDimensions: custom, selections, freightAmount, packagingAmount, manualUnitPrice: manualValue,
+      productId: p.id, quantity: Math.max(1, Number(quantity) || 1), customDimensions: custom, selections, freightAmount, packagingAmount, manualUnitPrice: manualValue, overrides,
       baseCode: p.baseCode, categoryName: p.categoryName, imageUrl: p.images.find((i) => i.main)?.file.url ?? p.images[0]?.file.url,
       dimensionsText: custom ? r.customDimensions?.requestedDimensionsText ?? p.dimensionsText : p.dimensionsText, unitPrice,
       optionsText: r.options.filter((o) => o.materialName).map((o) => `${o.label}: ${o.materialName}${o.typeName ? ` · ${o.typeName}` : ""}`).join(" · ") || undefined,
@@ -168,7 +198,69 @@ export function ItemConfigurator({ draft, onClose, onConfirm, applyTax }: {
                 </div>
               )}
 
-              {canManual && (
+              {(p.materials.length > 0 || (canCosts && (r?.costItems?.length ?? 0) > 0) || canSpecial || (p.priceMethod === "MANUAL" && custom)) && (
+                <div className="rounded-xl border border-line bg-white">
+                  <button type="button" className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm" onClick={() => setShowAdvanced((x) => !x)} aria-expanded={showAdvanced}>
+                    <span className="inline-flex items-center gap-2 font-medium text-coffee"><SlidersHorizontal className="h-4 w-4" />Ajustes avanzados</span>
+                    <span className="inline-flex items-center gap-1 text-xs text-stone">{overrides ? "Con ajustes" : "Materiales fijos, presupuestos o precio especial"}<ChevronDown className={cn("h-4 w-4 transition", showAdvanced && "rotate-180")} /></span>
+                  </button>
+                  {showAdvanced && (
+                    <div className="space-y-4 border-t border-line px-4 py-4">
+                      <p className="text-xs text-stone">Aplican sólo a esta partida: el producto y su ficha no se modifican.</p>
+                      {p.materials.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="eyebrow">Materiales fijos</p>
+                          {p.materials.map((m) => {
+                            const e = mats[m.materialId] ?? { replacementMaterialId: "", quantity: "" };
+                            const alternatives = (allMaterials.data ?? []).filter((x) => x.materialTypeId === m.materialTypeId && x.id !== m.materialId);
+                            const est = r?.materials?.find((x) => x.materialId === (e.replacementMaterialId ? Number(e.replacementMaterialId) : m.materialId));
+                            const upd = (patch: Partial<MatEdit>) => setMats((cur) => ({ ...cur, [m.materialId]: { ...e, ...patch } }));
+                            return (
+                              <div key={m.materialId} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]">
+                                <div className="min-w-0 text-sm"><span className="block truncate">{m.name}</span><span className="text-xs text-stone">{m.materialTypeName}</span></div>
+                                <Select value={e.replacementMaterialId} onChange={(ev) => upd({ replacementMaterialId: ev.target.value })} aria-label={`Sustituir ${m.name}`}>
+                                  <option value="">Sin cambio</option>
+                                  {alternatives.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                                </Select>
+                                <Input type="number" min={0.0001} step="0.0001" value={e.quantity} aria-label={`Consumo de ${m.name}`}
+                                  placeholder={est?.quantity != null ? `${number(est.quantity)} ${m.unitCode}` : m.quantity != null ? `${number(m.quantity)} ${m.unitCode}` : "Consumo"}
+                                  onChange={(ev) => upd({ quantity: ev.target.value })} />
+                              </div>
+                            );
+                          })}
+                          <p className="text-xs text-stone">Sustituir reemplaza el costo del material original (no se suman ambos). El consumo vacío usa la estimación.</p>
+                        </div>
+                      )}
+                      {canCosts && (r?.costItems?.length ?? 0) > 0 && (
+                        <div className="space-y-2">
+                          <p className="eyebrow">Presupuestos para esta partida</p>
+                          {r!.costItems!.map((x) => (
+                            <div key={x.id} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_160px]">
+                              <span className="text-sm">{x.concept}{x.supplierName && <span className="text-xs text-stone"> · {x.supplierName}</span>}
+                                {!x.overridden && x.amount != null && <span className="block text-xs text-stone">Estimado: {money(x.amount)}</span>}</span>
+                              <CurrencyInput value={itemAmounts[x.id] ?? ""} placeholder="Nuevo importe" onChange={(ev) => setItemAmounts((cur) => ({ ...cur, [x.id]: ev.target.value }))} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {(canSpecial || (p.priceMethod === "MANUAL" && custom)) && (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field label="Precio de la partida" hint={priceMode ? customPriceMode[priceMode]?.help : undefined}>
+                            <Select value={priceMode} onChange={(ev) => setPriceMode(ev.target.value as CustomPriceMode | "")}>
+                              <option value="">{p.priceMethod === "MANUAL" ? "Precio establecido del producto" : "Precio del producto"}</option>
+                              {Object.entries(customPriceMode).filter(([key]) => (key === "SPECIAL" ? canSpecial : p.priceMethod === "MANUAL" && !!custom))
+                                .map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}
+                            </Select>
+                          </Field>
+                          {priceMode === "SPECIAL" && <Field label="Precio especial (sin IVA)"><CurrencyInput value={special} onChange={(ev) => setSpecial(ev.target.value)} /></Field>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {canManual && priceMode !== "SPECIAL" && (
                 <div className="space-y-2 rounded-xl border border-line bg-white p-4">
                   <Checkbox label="Precio manual" description="Sustituye el precio calculado sólo en esta partida. Los costos pendientes siguen bloqueando." checked={manual} onChange={(e) => setManual(e.target.checked)} />
                   {manual && <Field label="Precio unitario manual (sin IVA)" className="sm:w-60"><CurrencyInput value={manualPrice} onChange={(e) => setManualPrice(e.target.value)} /></Field>}

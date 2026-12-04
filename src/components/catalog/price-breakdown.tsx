@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { PricingResponse } from "@/types/api";
 import { money, number, percent } from "@/lib/format";
-import { adjustmentMethod, dimensionLabel, markupStrategy, referenceSource } from "@/lib/labels";
+import { adjustmentMethod, dimensionLabel, markupStrategy, priceSource, referenceSource } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,14 +46,23 @@ export function PriceBreakdown({ result, compact }: { result: PricingResponse; c
           </ul>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-ivory px-3 py-2 text-xs text-stone">
             <span>Estrategia: {result.cost.markupStrategy ? `${markupStrategy[result.cost.markupStrategy]} ${percent(result.cost.markupPercent)}` : "Sin definir"}</span>
-            {result.cost.estimatedProfit != null && (
-              <span className="text-right">Utilidad bruta estimada: <b className="num text-charcoal">{money(result.cost.estimatedProfit)}</b>{result.cost.estimatedMarginPercent != null && ` (${percent(result.cost.estimatedMarginPercent)})`}</span>
+            {result.cost.estimatedProfit != null ? (
+              <span className="text-right">Ganancia bruta estimada: <b className={cn("num", result.cost.estimatedProfit < 0 ? "text-danger" : "text-charcoal")}>{money(result.cost.estimatedProfit)}</b>
+                {result.cost.estimatedMarginPercent != null && ` · margen ${percent(result.cost.estimatedMarginPercent)}`}
+                {result.cost.estimatedMarkupPercent != null && ` · incremento ${percent(result.cost.estimatedMarkupPercent)}`}</span>
+            ) : result.cost.costKnown === false ? <span className="text-right">Ganancia no disponible: hay costos pendientes.</span> : null}
+            {result.cost.suggestedPrice != null && result.priceSource !== "SUGGESTED" && result.priceSource !== "CUSTOM_RECALCULATED" && (
+              <span>Precio sugerido: <b className="num text-charcoal">{money(result.cost.suggestedPrice)}</b></span>
             )}
           </div>
+          {result.warnings.length > 0 && (
+            <ul className="mt-2 list-disc space-y-0.5 rounded-lg bg-warning-soft px-6 py-2 text-xs text-warning">{result.warnings.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
+          )}
         </div>
       )}
       <div>
         {result.cost && !compact && <p className="eyebrow mb-2">Precio comercial</p>}
+        {result.priceSource && result.priceSource !== "SUGGESTED" && <p className="mb-2 text-xs text-stone">{priceSource[result.priceSource]}</p>}
         <ul className="space-y-1.5">
           {priceSteps.map((s, i) => (
             <li key={i} className={cn("flex items-start justify-between gap-3", s.label === "Total" && "border-t border-line pt-2 text-base font-semibold text-coffee")}>

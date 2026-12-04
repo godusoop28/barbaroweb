@@ -3,11 +3,12 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PackageSearch, Pencil, Ruler, Trash2 } from "lucide-react";
+import { PackageSearch, Pencil, Ruler, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { date, money } from "@/lib/format";
-import type { CustomDimensionsRequest, Page, ProductListItem, QuotationDetail, Selection } from "@/types/api";
+import { priceSource } from "@/lib/labels";
+import type { CustomDimensionsRequest, LineOverrides, Page, ProductListItem, QuotationDetail, Selection } from "@/types/api";
 import { PENDING_ITEM_KEY } from "@/lib/constants";
 import { toNumberOrNull } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ type Line = {
   key: string; id?: number; productId: number; quantity: number; discountType: "" | "PERCENT" | "AMOUNT"; discountValue: string;
   customDimensions: CustomDimensionsRequest | null; baseCode: string; categoryName?: string; imageUrl?: string; dimensionsText?: string; unitPrice: number;
   selections: Selection[]; freightAmount: number | null; packagingAmount: number | null; manualUnitPrice: number | null; optionsText?: string;
+  overrides: LineOverrides | null;
 };
 type Draft = ItemDraft;
 
@@ -73,7 +75,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
     customDimensions: i.custom ? { unit: i.custom.unit, length: i.custom.requestedLength ?? null, width: i.custom.requestedWidth ?? null, height: i.custom.requestedHeight ?? null, diameter: i.custom.requestedDiameter ?? null } : null,
     baseCode: i.baseCode, categoryName: i.categoryName, imageUrl: i.imageUrl, dimensionsText: i.custom?.requestedDimensionsText ?? i.dimensionsText, unitPrice: i.unitPrice,
     selections: i.selections ?? [], freightAmount: i.freightAmount ?? null, packagingAmount: i.packagingAmount ?? null, manualUnitPrice: i.manualPrice ? i.unitPrice : null,
-    optionsText: i.optionsText ?? undefined,
+    optionsText: i.optionsText ?? undefined, overrides: i.overrides ?? null,
   })));
   const [h, setH] = React.useState({
     validUntil: quotation?.validUntil ?? "", deliveryAddress: quotation?.deliveryAddress ?? "", notes: quotation?.notes ?? "",
@@ -92,7 +94,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
       sessionStorage.removeItem(PENDING_ITEM_KEY);
       try {
         const p = JSON.parse(raw);
-        if (p?.productId) setDraft({ productId: p.productId, quantity: p.quantity ?? 1, customDimensions: p.customDimensions ?? null, selections: p.selections ?? [] });
+        if (p?.productId) setDraft({ productId: p.productId, quantity: p.quantity ?? 1, customDimensions: p.customDimensions ?? null, selections: p.selections ?? [], overrides: p.overrides ?? null });
       } catch { /* ignorar */ }
     }
   }, [quotation]);
@@ -115,7 +117,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
         applyTax: h.applyTax, advancePercent: toNumberOrNull(h.advancePercent),
         generalDiscountType: h.generalDiscountType || null, generalDiscountValue: toNumberOrNull(h.generalDiscountValue),
         items: lines.map((l) => ({ id: l.id ?? null, productId: l.productId, quantity: l.quantity, discountType: l.discountType || null,
-          discountValue: toNumberOrNull(l.discountValue), customDimensions: l.customDimensions, description: null,
+          discountValue: toNumberOrNull(l.discountValue), customDimensions: l.customDimensions, description: null, overrides: l.overrides,
           selections: l.selections, freightAmount: l.freightAmount, packagingAmount: l.packagingAmount, manualUnitPrice: l.manualUnitPrice })),
         version: quotation?.version,
       };
@@ -155,8 +157,12 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
                       <p className="font-medium"><span className="num">{idx + 1}. {l.baseCode}</span> <span className="text-xs font-normal text-stone">{l.categoryName}</span></p>
                       <p className="mt-0.5 text-xs text-stone">{l.dimensionsText}</p>
                       {l.optionsText && <p className="mt-1 text-xs text-charcoal">{l.optionsText}</p>}
-                      {l.customDimensions && <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial</p>}
-                      {l.manualUnitPrice != null && <p className="mt-1 text-xs text-warning">Precio manual</p>}
+                      <div className="mt-1 flex flex-wrap gap-3">
+                        {l.customDimensions && <p className="inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial</p>}
+                        {l.overrides && <p className="inline-flex items-center gap-1 text-xs text-taupe"><SlidersHorizontal className="h-3.5 w-3.5" />Con ajustes
+                          {l.overrides.customPriceMode && ` · ${priceSource[l.overrides.customPriceMode === "SPECIAL" ? "SPECIAL" : l.overrides.customPriceMode === "PROPORTIONAL" ? "CUSTOM_PROPORTIONAL" : "CUSTOM_RECALCULATED"]}`}</p>}
+                        {l.manualUnitPrice != null && <p className="text-xs text-warning">Precio manual</p>}
+                      </div>
                       <div className="mt-3 flex flex-wrap items-end gap-3">
                         <Field label="Cantidad" className="w-24"><Input type="number" min={1} value={l.quantity} onChange={(e) => updLine(l.key, { quantity: Math.max(1, Number(e.target.value) || 1) })} /></Field>
                         {canDiscount && (
@@ -175,7 +181,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
                       <div className="text-right"><p className="text-xs text-stone">Precio unitario (sin IVA)</p><p className="num font-medium">{money(l.unitPrice)}</p></div>
                       <div className="flex gap-1">
                         <Button variant="ghost" size="icon" aria-label="Personalizar partida" onClick={() => setDraft({ productId: l.productId, quantity: l.quantity, customDimensions: l.customDimensions, selections: l.selections,
-                          freightAmount: l.freightAmount, packagingAmount: l.packagingAmount, manualUnitPrice: l.manualUnitPrice, editKey: l.key })}><Pencil className="h-4 w-4" /></Button>
+                          freightAmount: l.freightAmount, packagingAmount: l.packagingAmount, manualUnitPrice: l.manualUnitPrice, overrides: l.overrides, editKey: l.key })}><Pencil className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="icon" className="text-danger" aria-label="Quitar partida" onClick={() => { setLines((ls) => ls.filter((x) => x.key !== l.key)); setDirty(true); }}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     </div>

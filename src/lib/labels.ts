@@ -97,7 +97,52 @@ export const referenceSource: Record<string, { label: string; help: string }> = 
 export const chargeMode: Record<string, string> = {
   IN_COST: "Incluido en el precio (lleva margen)",
   SEPARATE_CHARGE: "Cargo independiente en la cotización",
-  ABSORBED: "Absorbido por la empresa (no se cobra)",
+  ABSORBED: "Absorbido por Barbaro (no se cobra)",
+};
+
+/** Decisión 1: costo de fabricación. */
+export const costMethod: Record<string, { label: string; short: string; help: string }> = {
+  AUTOMATIC: { label: "Automático por materiales", short: "Automático", help: "Cantidad × precio de cada material (p. ej. 8 m de tela × $500)." },
+  MANUAL: { label: "Importes manuales", short: "Manual", help: "Presupuestos de proveedores o costos capturados directamente (p. ej. carpintería $20,000)." },
+  MIXED: { label: "Mixto", short: "Mixto", help: "Presupuestos de proveedores + materiales calculados (p. ej. Miguel $15,000 + 12 m de tela)." },
+};
+
+/** Decisión 2: precio de venta. */
+export const priceMethod: Record<string, { label: string; short: string; help: string }> = {
+  AUTOMATIC: { label: "Automático", short: "Automático", help: "Costo total × estrategia comercial (incremento o margen)." },
+  MANUAL: { label: "Precio establecido", short: "Manual", help: "Tú decides el precio de venta. No cambia al cambiar costos; sólo cambia la ganancia." },
+};
+
+export const materialCostMode: Record<string, { label: string; help: string }> = {
+  AUTOMATIC: { label: "Calcular: cantidad × precio", help: "Usa el precio vigente del material." },
+  MANUAL: { label: "Importe por mueble (p. ej. carpintero)", help: "Costo propio de este producto, como el precio del carpintero (no cambia el precio del material)." },
+  INCLUDED: { label: "Incluido en un presupuesto", help: "Ya está dentro de un presupuesto: no se suma otra vez." },
+  INFORMATIVE: { label: "Sólo informativo", help: "Describe el mueble; no interviene en el costo." },
+};
+
+export const itemScaling: Record<string, string> = {
+  LINEAR: "Proporcional a la medida", AREA: "Proporcional a la superficie", FIXED: "Fijo (no cambia)", MANUAL: "Manual (pedir nuevo importe)",
+};
+
+export const costItemType: Record<string, string> = {
+  SUPPLIER_BUDGET: "Presupuesto de proveedor", MANUFACTURING: "Costo de fabricación", MATERIAL: "Material", SERVICE: "Servicio", OTHER: "Otro",
+};
+
+export const priceSource: Record<string, string> = {
+  SUGGESTED: "Precio automático", MANUAL: "Precio establecido", CUSTOM_RECALCULATED: "Recalculado con el costo estimado",
+  CUSTOM_PROPORTIONAL: "Precio establecido ajustado a la medida", SPECIAL: "Precio especial autorizado",
+};
+
+export const customPriceMode: Record<string, { label: string; help: string }> = {
+  RECALCULATE: { label: "Recalcular con el costo", help: "Costo estimado por medidas × estrategia comercial." },
+  PROPORTIONAL: { label: "Ajustar el precio establecido", help: "Precio de catálogo × (medida solicitada ÷ medida original)." },
+  SPECIAL: { label: "Precio especial", help: "Captura directamente el precio de esta partida." },
+};
+
+export const configStatus: Record<string, { label: string; tone: Tone }> = {
+  READY: { label: "Listo", tone: "success" },
+  COST_PENDING: { label: "Costo pendiente", tone: "warning" },
+  PRICE_PENDING: { label: "Precio pendiente", tone: "danger" },
 };
 
 export const markupStrategy: Record<string, string> = {
@@ -111,6 +156,7 @@ export const actionLabel: Record<string, string> = {
   ORDER_CREATED: "Pedido registrado", ORDER_STATUS_CHANGED: "Cambio de estado del pedido", CUSTOMER_PAYMENT_REGISTERED: "Cobro registrado",
   SUPPLIER_PAYMENT_REGISTERED: "Pago a proveedor", CUSTOMER_PAYMENT_VOIDED: "Cobro anulado", SUPPLIER_PAYMENT_VOIDED: "Pago anulado",
   PRODUCT_CREATED: "Producto creado", PRODUCT_UPDATED: "Producto modificado", PRODUCT_PRICE_CHANGED: "Cambio de costo/precio",
+  PRODUCT_COSTS_CHANGED: "Cambio de presupuestos de fabricación",
   MATERIAL_PRICE_CHANGED: "Cambio de precio de material", PRICING_RULE_CREATED: "Regla de precio creada", PRICING_RULE_UPDATED: "Regla de precio modificada",
 };
 
