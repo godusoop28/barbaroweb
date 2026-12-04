@@ -7,7 +7,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "radial-gradient(circle at 20% 30%, #D9CDBE 0, transparent 40%), radial-gradient(circle at 80% 70%, #9B846D 0, transparent 45%)" }} />
         <div className="relative flex h-full flex-col justify-between p-14 text-warm">
           <div>
-            <p className="font-serif text-5xl tracking-wide">BARBARO</p>
+            <img src="/brand/barbaro-logo.svg" alt="BARBARO" className="h-10 w-auto brightness-0 invert" />
             <p className="mt-2 text-[11px] uppercase tracking-[0.5em] text-sand">Interiorismo</p>
           </div>
           <div className="max-w-md">
@@ -20,7 +20,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
       <div className="flex items-center justify-center bg-warm px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <p className="font-serif text-4xl text-coffee">BARBARO</p>
+            <img src="/brand/barbaro-logo.svg" alt="BARBARO" className="h-8 w-auto" />
             <p className="text-[10px] uppercase tracking-[0.45em] text-stone">Interiorismo</p>
           </div>
           <h1 className="font-serif text-3xl text-coffee">{title}</h1>

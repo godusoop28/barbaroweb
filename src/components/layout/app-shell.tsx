@@ -14,7 +14,7 @@ function Brand({ compact }: { compact?: boolean }) {
     <Link href="/dashboard" className="block px-2 py-1" aria-label="Barbaro Interiorismo — inicio">
       {compact ? <span className="font-serif text-2xl text-coffee">B</span> : (
         <>
-          <span className="block font-serif text-[26px] leading-none tracking-wide text-coffee">BARBARO</span>
+          <img src="/brand/barbaro-logo.svg" alt="BARBARO" className="block h-6 w-auto" />
           <span className="mt-1 block text-[9px] font-medium uppercase tracking-[0.42em] text-stone">Interiorismo</span>
         </>
       )}
