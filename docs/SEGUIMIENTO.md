@@ -40,3 +40,5 @@
   como «Pendiente», nunca $0.
 - Pruebas E2E de catálogo ajustadas para buscar por código (con el catálogo cargado hay varias páginas de productos).
 - 3 dic 2026: primera tanda del catálogo cargada en Render (98 productos, sin fotografías); visible en Productos y en la pestaña «Catálogo».
+- 4 dic 2026: en Editar → Materiales, la madera y la carpintería se capturan con «Precio del carpintero» por mueble
+  (sin cantidad). El detalle muestra «Precio del carpintero por mueble» y, si falta, «Falta precio del carpintero».

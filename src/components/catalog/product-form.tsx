@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
-import type { CompositionPreview, Material, ProductDetail, Scaling } from "@/types/api";
-import { adjustmentMethod, chargeMode, dimensionLabel, markupStrategy, priceStatus, referenceSource, scalingLabel, timeUnit, unitName } from "@/lib/labels";
+import type { CompositionPreview, CostBasis, Material, ProductDetail, Scaling } from "@/types/api";
+import { adjustmentMethod, chargeMode, costBasisLabel, dimensionLabel, markupStrategy, priceStatus, referenceSource, scalingLabel, timeUnit, unitName } from "@/lib/labels";
 import { money } from "@/lib/format";
 import { cn, toNumberOrNull } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,8 @@ import { useSession } from "@/providers/session";
 import { Thumb } from "./media";
 
 const s = (v?: number | null) => (v === undefined || v === null ? "" : String(v));
-type Selected = { quantity: string; scaling: Scaling };
+/** PER_PRODUCT: el carpintero da un precio por este mueble (no se calcula por cantidad). */
+type Selected = { quantity: string; scaling: Scaling; costBasis: CostBasis; productCost: string };
 
 type FormState = {
   baseCode: string; categoryId: string; active: boolean;
@@ -57,7 +58,10 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const materials = useAllMaterials();
   const [v, setV] = React.useState<FormState>(() => initial(product));
   const [selected, setSelected] = React.useState<Record<number, Selected>>(() =>
-    Object.fromEntries((product?.materials ?? []).map((m) => [m.materialId, { quantity: String(m.quantity), scaling: m.scaling }])));
+    Object.fromEntries((product?.materials ?? []).map((m) => [m.materialId, {
+      quantity: m.quantity != null ? String(m.quantity) : "1", scaling: m.scaling, costBasis: m.costBasis ?? "PER_UNIT",
+      productCost: m.productCost != null ? String(m.productCost) : "",
+    }])));
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [dirty, setDirty] = React.useState(false);
   const set = <K extends keyof FormState>(k: K, value: FormState[K]) => { setV((x) => ({ ...x, [k]: value })); setDirty(true); };
@@ -67,9 +71,11 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     api<{ code: string }>("/products/next-code", { query: { categoryId: v.categoryId } }).then((r) => setV((x) => ({ ...x, baseCode: r.code }))).catch(() => undefined);
   }, [v.categoryId, product]);
 
-  const composition = Object.entries(selected).map(([id, x]) => ({ materialId: Number(id), quantity: toNumberOrNull(x.quantity), scaling: x.scaling }));
+  const composition = Object.entries(selected).map(([id, x]) => x.costBasis === "PER_PRODUCT"
+    ? { materialId: Number(id), quantity: null, scaling: x.scaling, costBasis: x.costBasis, productCost: toNumberOrNull(x.productCost) }
+    : { materialId: Number(id), quantity: toNumberOrNull(x.quantity), scaling: x.scaling, costBasis: x.costBasis, productCost: null });
   const previewBody = useDebounced(JSON.stringify({
-    productId: product?.id ?? null, materials: composition.filter((c) => c.quantity && c.quantity > 0),
+    productId: product?.id ?? null, materials: composition.filter((c) => c.costBasis === "PER_PRODUCT" || (c.quantity && c.quantity > 0)),
     packagingCost: toNumberOrNull(v.packagingCost), packagingMode: v.packagingMode, freightCost: toNumberOrNull(v.freightCost), freightMode: v.freightMode,
     markupStrategy: v.markupStrategy || null, markupPercent: toNumberOrNull(v.markupPercent),
   }));
@@ -82,7 +88,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     mutationFn: () => {
       const local: Record<string, string> = {};
       if (!v.categoryId) local.categoryId = "Selecciona la categoría.";
-      if (composition.some((c) => !c.quantity || c.quantity <= 0)) local.materials = "Indica una cantidad mayor a cero para cada material seleccionado.";
+      if (composition.some((c) => c.costBasis === "PER_UNIT" && (!c.quantity || c.quantity <= 0))) local.materials = "Indica una cantidad mayor a cero para cada material seleccionado.";
       if (v.timeMax && v.timeValue && Number(v.timeMax) < Number(v.timeValue)) local.manufacturingTimeMax = "El máximo debe ser mayor o igual al tiempo mínimo.";
       if (Object.keys(local).length) { setErrors(local); throw new ApiError(400, "Revisa los campos marcados."); }
       const body = {
@@ -156,7 +162,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
       </Card>
 
       <MaterialChecklist materials={materials.data ?? []} loading={materials.isLoading} selected={selected} error={errors.materials}
-        onChange={(next) => { setSelected(next); setDirty(true); }} showPrices={canSeeCosts} />
+        onChange={(next) => { setSelected(next); setDirty(true); }} showPrices={canSeeCosts} canEditCost={canPrice} />
 
       {canPrice ? (
         <Card title="Ganancia, embalaje y flete" description="Vacío = usa la estrategia de la configuración general.">
@@ -252,8 +258,9 @@ function Metric({ label, value, strong }: { label: string; value: React.ReactNod
 }
 
 /** Lista de materiales tipo checklist: marcar = incluir en el producto con su cantidad. */
-export function MaterialChecklist({ materials, loading, selected, onChange, error, showPrices }: {
+export function MaterialChecklist({ materials, loading, selected, onChange, error, showPrices, canEditCost }: {
   materials: Material[]; loading?: boolean; selected: Record<number, Selected>; onChange: (s: Record<number, Selected>) => void; error?: string; showPrices: boolean;
+  canEditCost: boolean;
 }) {
   const [q, setQ] = React.useState("");
   const [onlySelected, setOnlySelected] = React.useState(false);
@@ -264,13 +271,17 @@ export function MaterialChecklist({ materials, loading, selected, onChange, erro
   const count = Object.keys(selected).length;
   const toggle = (m: Material, on: boolean) => {
     const next = { ...selected };
-    if (on) next[m.id] = { quantity: "1", scaling: m.unitCode === "SRV" || m.unitCode === "JGO" ? "FIXED" : "LINEAR" };
+    if (on) next[m.id] = {
+      quantity: "1", scaling: m.unitCode === "SRV" || m.unitCode === "JGO" ? "FIXED" : "LINEAR",
+      costBasis: m.costBasis ?? (m.priceStatus === "PER_PRODUCT" ? "PER_PRODUCT" : "PER_UNIT"), productCost: "",
+    };
     else delete next[m.id];
     onChange(next);
   };
   const upd = (id: number, patch: Partial<Selected>) => onChange({ ...selected, [id]: { ...selected[id], ...patch } });
   return (
-    <Card title={`Materiales (${count} seleccionados)`} description="Marca los materiales que lleva el producto e indica cuánto consume de cada uno.">
+    <Card title={`Materiales (${count} seleccionados)`}
+      description="Marca los materiales que lleva el producto. Madera y carpintería llevan el precio que da el carpintero por este mueble; los demás, la cantidad que consume.">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
         <SearchInput value={q} onChange={setQ} placeholder="Buscar material o tipo" className="sm:w-72" />
         <Checkbox label="Mostrar sólo seleccionados" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} />
@@ -293,15 +304,27 @@ export function MaterialChecklist({ materials, loading, selected, onChange, erro
                       <span className="min-w-0">
                         <span className="block truncate text-sm">{m.name}</span>
                         <span className="text-xs text-stone">{unitName[m.unitCode] ?? m.unitCode}
-                          {showPrices && m.effectiveUnitPrice != null && ` · ${money(m.effectiveUnitPrice)}`}
+                          {showPrices && m.priceStatus !== "PER_PRODUCT" && m.effectiveUnitPrice != null && ` · ${money(m.effectiveUnitPrice)}`}
                         </span>
                       </span>
                     </label>
                     {m.priceStatus === "PENDING" && <StatusBadge label={priceStatus.PENDING.label} tone="warning" />}
                     {sel && (
-                      <div className="flex items-center gap-2">
-                        <Input type="number" min={0.0001} step="0.0001" value={sel.quantity} onChange={(e) => upd(m.id, { quantity: e.target.value })} className="w-24" aria-label={`Cantidad de ${m.name}`} />
-                        <span className="w-10 text-xs text-stone">{m.unitCode}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Select value={sel.costBasis} onChange={(e) => upd(m.id, { costBasis: e.target.value as CostBasis })} className="w-48" aria-label={`Forma de costeo de ${m.name}`}>
+                          {Object.entries(costBasisLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                        </Select>
+                        {sel.costBasis === "PER_PRODUCT" ? (
+                          canEditCost ? (
+                            <Input type="number" min={0} step="0.01" value={sel.productCost} placeholder="Pendiente" onChange={(e) => upd(m.id, { productCost: e.target.value })}
+                              className="w-36" aria-label={`Precio del carpintero de ${m.name} para este mueble`} />
+                          ) : <span className="w-36 text-xs text-stone">Precio del carpintero</span>
+                        ) : (
+                          <>
+                            <Input type="number" min={0.0001} step="0.0001" value={sel.quantity} onChange={(e) => upd(m.id, { quantity: e.target.value })} className="w-24" aria-label={`Cantidad de ${m.name}`} />
+                            <span className="w-10 text-xs text-stone">{m.unitCode}</span>
+                          </>
+                        )}
                         <Select value={sel.scaling} onChange={(e) => upd(m.id, { scaling: e.target.value as Scaling })} className="w-52" aria-label={`Escalado de ${m.name}`}>
                           {Object.entries(scalingLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                         </Select>

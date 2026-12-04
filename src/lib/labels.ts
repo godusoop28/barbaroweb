@@ -65,6 +65,13 @@ export const priceStatus: Record<string, { label: string; tone: Tone }> = {
   CONFIRMED: { label: "Precio confirmado", tone: "success" },
   PENDING: { label: "Precio pendiente", tone: "warning" },
   INACTIVE: { label: "Inactivo", tone: "neutral" },
+  PER_PRODUCT: { label: "Precio por mueble (carpintero)", tone: "neutral" },
+};
+
+/** Cómo se costea un material dentro de un producto. */
+export const costBasisLabel: Record<string, string> = {
+  PER_PRODUCT: "Precio del carpintero",
+  PER_UNIT: "Cantidad × precio",
 };
 
 export const unitName: Record<string, string> = { PZA: "Pieza", ML: "Metro lineal", M2: "Metro cuadrado", JGO: "Juego", SRV: "Servicio" };

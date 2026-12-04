@@ -62,6 +62,12 @@ function MaterialForm({ material, types, onDone }: { material?: Material; types:
             <option value="">Selecciona…</option>{units.data?.map((u) => <option key={u.code} value={u.code}>{u.name} ({u.code})</option>)}
           </Select>
         </Field>
+        {types.find((t) => String(t.id) === v.materialTypeId)?.costBasis === "PER_PRODUCT" && (
+          <div className="sm:col-span-2"><Alert tone="info" title="Precio por mueble">
+            Este tipo de material no se cotiza por unidad: el carpintero da un precio distinto para cada mueble. Captúralo en la ficha de cada
+            producto (Editar → Materiales). El precio por unidad es opcional y no se usa en esos productos.
+          </Alert></div>
+        )}
         {canPrice ? (
           <div className="space-y-2 sm:col-span-2">
             <Checkbox label="Precio pendiente" description="Marca esta opción si aún no se tiene el precio. Nunca se cotiza como $0." checked={v.pending} onChange={(e) => setV({ ...v, pending: e.target.checked })} />
@@ -84,11 +90,11 @@ function MaterialForm({ material, types, onDone }: { material?: Material; types:
 
 function TypesPanel({ types }: { types: MaterialType[] }) {
   return (
-    <Card title="Tipos de material" description="Catálogo fijo de tipos. La unidad predeterminada se propone al registrar un material.">
+    <Card title="Tipos de material" description="Catálogo fijo de tipos. La unidad predeterminada se propone al registrar un material. Madera y carpintería se costean con el precio del carpintero por mueble.">
       <ul className="divide-y divide-line">
         {types.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-            <div className="min-w-0 flex-1"><p className="font-medium">{t.name}</p><p className="text-xs text-stone">{t.materialCount} materiales · unidad {t.defaultUnit ? unitName[t.defaultUnit] ?? t.defaultUnit : "—"}</p></div>
+            <div className="min-w-0 flex-1"><p className="font-medium">{t.name}</p><p className="text-xs text-stone">{t.materialCount} materiales · {t.costBasis === "PER_PRODUCT" ? "precio por mueble (lo da el carpintero)" : `unidad ${t.defaultUnit ? unitName[t.defaultUnit] ?? t.defaultUnit : "—"}`}</p></div>
             {!t.active && <StatusBadge label="Inactivo" />}
           </li>
         ))}

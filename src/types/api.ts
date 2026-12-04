@@ -16,11 +16,12 @@ export type Permission = { code: string; name: string; module: string; descripti
 
 // ---------------- catálogo
 export type Category = { id: number; name: string; code: string; description?: string; image?: FileDto; sortOrder: number; active: boolean; productCount: number; createdAt: string; updatedAt: string; version: number };
-export type MaterialType = { id: number; name: string; code: string; defaultUnit?: string; sortOrder: number; active: boolean; materialCount: number; version: number };
-export type PriceStatus = "CONFIRMED" | "PENDING" | "INACTIVE";
+export type CostBasis = "PER_UNIT" | "PER_PRODUCT";
+export type MaterialType = { id: number; name: string; code: string; defaultUnit?: string; sortOrder: number; active: boolean; materialCount: number; costBasis: CostBasis; version: number };
+export type PriceStatus = "CONFIRMED" | "PENDING" | "INACTIVE" | "PER_PRODUCT";
 export type Material = {
   id: number; name: string; materialTypeId: number; materialTypeName?: string; image?: FileDto; unitCode: string; unitPrice?: number | null; effectiveUnitPrice?: number | null;
-  ruleSummary?: string | null; priceStatus: PriceStatus; currency: string; supplierId?: number; supplierName?: string; active: boolean; productsCount: number; updatedAt: string; version: number;
+  ruleSummary?: string | null; priceStatus: PriceStatus; costBasis?: CostBasis; currency: string; supplierId?: number; supplierName?: string; active: boolean; productsCount: number; updatedAt: string; version: number;
 };
 export type Unit = { code: string; name: string; symbol: string; active: boolean };
 
@@ -38,7 +39,8 @@ export type ProductListItem = {
 export type ProductImage = { id: number; file: FileDto; main: boolean; sortOrder: number; caption?: string };
 export type SupplierLink = { supplierId: number; supplierName: string; cost?: number; leadTimeDays?: number; notes?: string };
 export type ProductMaterial = {
-  id: number; materialId: number; name: string; materialTypeId: number; materialTypeName?: string; unitCode: string; quantity: number; scaling: Scaling; materialActive: boolean;
+  id: number; materialId: number; name: string; materialTypeId: number; materialTypeName?: string; unitCode: string; quantity?: number | null; scaling: Scaling; materialActive: boolean;
+  costBasis: CostBasis; productCost?: number | null;
   priceStatus: PriceStatus; unitPrice?: number | null; amount?: number | null; ruleSummary?: string | null; image?: FileDto;
 };
 export type CustomDimensionsConfig = {

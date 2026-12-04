@@ -129,7 +129,7 @@ function MaterialsTable({ product }: { product: ProductDetail }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-ivory text-left text-xs text-stone">
-          <tr><th className="px-4 py-2" /><th className="px-4 py-2">Material</th><th className="px-4 py-2">Tipo</th><th className="px-4 py-2 text-right">Cantidad</th><th className="px-4 py-2">Medida especial</th>
+          <tr><th className="px-4 py-2" /><th className="px-4 py-2">Material</th><th className="px-4 py-2">Tipo</th><th className="px-4 py-2 text-right">Cantidad / costeo</th><th className="px-4 py-2">Medida especial</th>
             {product.costsVisible && <><th className="px-4 py-2 text-right">Precio unitario</th><th className="px-4 py-2 text-right">Importe</th></>}<th className="px-4 py-2">Estado</th></tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -138,15 +138,18 @@ function MaterialsTable({ product }: { product: ProductDetail }) {
               <td className="px-4 py-2"><Thumb url={m.image?.url} alt={m.name} className="h-9 w-9" /></td>
               <td className="px-4 py-2">{m.name}{m.ruleSummary && <span className="block text-xs text-stone">{m.ruleSummary}</span>}</td>
               <td className="px-4 py-2 text-stone">{m.materialTypeName}</td>
-              <td className="num px-4 py-2 text-right">{number(m.quantity)} {m.unitCode}</td>
+              <td className="num px-4 py-2 text-right">{m.costBasis === "PER_PRODUCT"
+                ? <span className="font-sans text-xs text-stone">Precio del carpintero por mueble</span>
+                : <>{number(m.quantity ?? 0)} {m.unitCode}</>}</td>
               <td className="px-4 py-2 text-xs text-stone">{scalingLabel[m.scaling]}</td>
-              {product.costsVisible && <><td className="num px-4 py-2 text-right">{m.unitPrice != null ? money(m.unitPrice) : "—"}</td><td className="num px-4 py-2 text-right">{m.amount != null ? money(m.amount) : "—"}</td></>}
-              <td className="px-4 py-2">{!m.materialActive ? <StatusBadge label="Material inactivo" tone="danger" /> : <StatusBadge {...priceStatus[m.priceStatus]} />}</td>
+              {product.costsVisible && <><td className="num px-4 py-2 text-right">{m.costBasis === "PER_PRODUCT" ? "—" : m.unitPrice != null ? money(m.unitPrice) : "—"}</td><td className="num px-4 py-2 text-right">{m.amount != null ? money(m.amount) : "—"}</td></>}
+              <td className="px-4 py-2">{!m.materialActive ? <StatusBadge label="Material inactivo" tone="danger" /> : m.costBasis === "PER_PRODUCT" && m.priceStatus === "PENDING"
+                ? <StatusBadge label="Falta precio del carpintero" tone="warning" /> : <StatusBadge {...priceStatus[m.priceStatus]} />}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="px-4 py-3 text-xs text-stone">Unidades: {[...new Set(product.materials.map((m) => m.unitCode))].map((u) => `${u} = ${unitName[u] ?? u}`).join(" · ")}</p>
+      <p className="px-4 py-3 text-xs text-stone">Unidades: {[...new Set(product.materials.filter((m) => m.costBasis !== "PER_PRODUCT").map((m) => m.unitCode))].map((u) => `${u} = ${unitName[u] ?? u}`).join(" · ")}</p>
     </div>
   );
 }
