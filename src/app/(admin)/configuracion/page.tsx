@@ -73,7 +73,7 @@ function CommercialTab({ data }: { data: Commercial }) {
           <Field label="Tiempo de fabricación predeterminado (días)"><Input type="number" min={0} value={v.defaultManufacturingDays} onChange={(e) => setV({ ...v, defaultManufacturingDays: e.target.value })} /></Field>
           <Field label="Moneda / zona horaria"><Input value={`${data.currency} · ${data.timezone}`} disabled /></Field>
         </div>
-        <Checkbox label="El flete y el embalaje causan IVA" checked={v.freightTaxable} onChange={(e) => setV({ ...v, freightTaxable: e.target.checked })} />
+        <Checkbox label="El flete y el emplaye causan IVA" checked={v.freightTaxable} onChange={(e) => setV({ ...v, freightTaxable: e.target.checked })} />
         <Checkbox label="Permitir pagos mayores al saldo (saldo a favor del cliente)" description="Desactivado por defecto: el sistema rechaza cobros que excedan el saldo." checked={v.allowCustomerCredit} onChange={(e) => setV({ ...v, allowCustomerCredit: e.target.checked })} />
       </div>
     </Card>

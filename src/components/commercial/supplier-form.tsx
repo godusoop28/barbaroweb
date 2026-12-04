@@ -5,7 +5,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
 import type { Supplier } from "@/types/api";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { serviceType } from "@/lib/labels";
 import { Alert } from "@/components/ui/feedback";
 
 export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Supplier; onSaved: (s: Supplier) => void; onCancel: () => void }) {
@@ -13,7 +14,7 @@ export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Suppl
   const [v, setV] = React.useState({
     tradeName: supplier?.tradeName ?? "", legalName: supplier?.legalName ?? "", contactName: supplier?.contactName ?? "", phone: supplier?.phone ?? "",
     email: supplier?.email ?? "", address: supplier?.address ?? "", specialties: supplier?.specialties ?? "", paymentTerms: supplier?.paymentTerms ?? "",
-    leadTimeDays: supplier?.leadTimeDays != null ? String(supplier.leadTimeDays) : "", notes: supplier?.notes ?? "",
+    leadTimeDays: supplier?.leadTimeDays != null ? String(supplier.leadTimeDays) : "", notes: supplier?.notes ?? "", serviceType: supplier?.serviceType ?? "",
   });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const save = useMutation({
@@ -35,6 +36,9 @@ export function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Suppl
         {f("tradeName", "Nombre comercial")}{f("legalName", "Razón social")}{f("contactName", "Contacto")}{f("phone", "Teléfono", "", { type: "tel" })}
         {f("email", "Correo", "", { type: "email" })}{f("leadTimeDays", "Tiempo de entrega (días)", "", { type: "number", min: 0 })}
         {f("address", "Dirección", "sm:col-span-2")}{f("specialties", "Especialidades", "sm:col-span-2")}{f("paymentTerms", "Condiciones de pago", "sm:col-span-2")}
+        <Field label="Servicio" className="sm:col-span-2" error={errors.serviceType} hint="Clasifica al proveedor sin depender de su nombre (p. ej. el flete es servicio de flete).">
+          <Select value={v.serviceType} onChange={(e) => setV({ ...v, serviceType: e.target.value })}><option value="">Sin clasificar</option>{Object.entries(serviceType).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+        </Field>
         <Field label="Observaciones" className="sm:col-span-2"><Textarea rows={2} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></Field>
       </div>
       <div className="flex justify-end gap-2"><Button variant="outline" onClick={onCancel}>Cancelar</Button><Button type="submit" loading={save.isPending}>Guardar</Button></div>

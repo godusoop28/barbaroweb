@@ -4,7 +4,7 @@
  */
 export type Page<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
 
-export type FileDto = { id: number; url: string; originalName: string; contentType: string; sizeBytes: number; width?: number; height?: number; purpose: string };
+export type FileDto = { id: number; url: string; originalName: string; contentType: string; sizeBytes: number; width?: number; height?: number; purpose: string; thumbUrl?: string };
 
 export type Me = { id: number; email: string; fullName: string; phone?: string; roles: string[]; permissions: string[]; mustChangePassword: boolean };
 
@@ -17,7 +17,7 @@ export type Permission = { code: string; name: string; module: string; descripti
 // ---------------- catálogo
 export type Category = { id: number; name: string; code: string; description?: string; image?: FileDto; sortOrder: number; active: boolean; productCount: number; createdAt: string; updatedAt: string; version: number };
 export type CostBasis = "PER_UNIT" | "PER_PRODUCT";
-export type MaterialType = { id: number; name: string; code: string; defaultUnit?: string; sortOrder: number; active: boolean; materialCount: number; costBasis: CostBasis; version: number };
+export type MaterialType = { id: number; name: string; code: string; defaultUnit?: string; sortOrder: number; active: boolean; materialCount: number; costBasis: CostBasis; version: number; standardPrice?: number | null; bulkPricing?: boolean };
 export type PriceStatus = "CONFIRMED" | "PENDING" | "INACTIVE" | "PER_PRODUCT";
 export type Material = {
   id: number; name: string; materialTypeId: number; materialTypeName?: string; image?: FileDto; unitCode: string; unitPrice?: number | null; effectiveUnitPrice?: number | null;
@@ -48,7 +48,21 @@ export type CustomDimensionsConfig = {
   supplierReferenceCost?: number | null; minMeasure?: number; maxMeasure?: number;
 };
 export type Issue = { code: string; message: string; materialId?: number };
-export type ProductPricing = { valid: boolean; errors: Issue[]; unitPrice?: number | null; materialsCost?: number | null; manufacturingCost?: number | null; totalCost?: number | null; markupStrategy?: string; markupPercent?: number };
+export type PricingMode = "COST_PLUS" | "BASE_PLUS_OPTIONS" | "FIXED_PRICE";
+export type LaborConcept = "CARPENTRY" | "UPHOLSTERY" | "OTHER";
+export type OptionKind = "FABRIC" | "WOOD" | "MATERIAL";
+export type OptionPricing = "CONSUMPTION" | "PER_PRODUCT";
+export type ProductPricing = {
+  valid: boolean; errors: Issue[]; unitPrice?: number | null; materialsCost?: number | null; manufacturingCost?: number | null; totalCost?: number | null; markupStrategy?: string; markupPercent?: number;
+  laborCost?: number | null; optionsCost?: number | null; pricingMode: PricingMode; basePrice?: number | null;
+};
+/** Mano de obra fija: el concepto es lo que se muestra; el proveedor es información complementaria. */
+export type ProductLabor = { id: number; concept: LaborConcept; label: string; amount?: number | null; pending: boolean; supplierId?: number; supplierName?: string; supplierServiceType?: string; notes?: string };
+export type OptionMaterial = { materialId: number; name: string; typeId: number; typeName?: string; image?: FileDto; productCost?: number | null; pending: boolean; active: boolean };
+export type ProductOption = {
+  id: number; kind: OptionKind; label: string; pricing: OptionPricing; quantity?: number | null; unitCode?: string; scaling: Scaling; required: boolean;
+  typeIds: number[]; typeNames: string[]; defaultMaterialId?: number; defaultMaterialName?: string; materials: OptionMaterial[];
+};
 export type ProductDetail = {
   id: number; baseCode: string; categoryId: number; categoryName: string; categoryCode: string; active: boolean;
   manufacturingTimeValue?: number; manufacturingTimeMax?: number; manufacturingTimeUnit?: TimeUnit; manufacturingTimeText?: string; internalNotes?: string;
@@ -57,6 +71,8 @@ export type ProductDetail = {
   customDimensions: CustomDimensionsConfig; materials: ProductMaterial[]; images: ProductImage[]; suppliers: SupplierLink[]; pricing: ProductPricing;
   setupWarnings: string[]; legacy?: { name?: string; baseCost?: number; fixedPrice?: number } | null; costsVisible: boolean;
   createdAt: string; updatedAt: string; createdByName?: string; updatedByName?: string; version: number;
+  labor: ProductLabor[]; laborTotal?: number | null; options: ProductOption[]; pricingMode: PricingMode; basePrice?: number | null;
+  freightAdjustable: boolean; packagingAdjustable: boolean;
 };
 
 // ---------------- precios
@@ -75,9 +91,30 @@ export type PricingResponse = {
   valid: boolean; errors: Issue[]; warnings: Issue[]; productId: number; baseCode: string; categoryName?: string; dimensionsText?: string; manufacturingTimeText?: string;
   customDimensions?: CustomDimensionsInfo | null; originalUnitPrice?: number; unitPrice: number; priceDifference?: number; quantity: number; grossAmount: number; discountAmount: number;
   netAmount: number; applyTax: boolean; taxRate: number; taxAmount: number; total: number; separateFreight: number; separatePackaging: number; steps: Step[]; cost?: CostDetail; notice?: string;
+  pricingMode: PricingMode; basePrice?: number | null; personalizationAdjustment?: number | null; labor: LaborLine[]; laborTotal?: number | null; options: OptionLine[];
+  freight: ChargeInfo; packaging: ChargeInfo; costsVisible: boolean;
 };
+export type LaborLine = { concept: LaborConcept; label: string; supplierName?: string; amount?: number | null; pending: boolean };
+export type OptionLine = { optionId: number; kind: OptionKind; label: string; materialId?: number; materialName?: string; typeName?: string; quantity?: number | null; unitCode?: string; unitPrice?: number | null; amount?: number | null; pending: boolean };
+export type ChargeInfo = { mode: ChargeMode; amount?: number | null; productAmount?: number | null; adjustable: boolean; adjusted: boolean; description: string };
+export type Selection = { optionId: number; materialId: number };
+export type Candidate = {
+  materialId: number; name: string; typeId: number; typeName?: string; image?: FileDto; unitCode: string; unitPrice?: number | null; amount?: number | null;
+  priceDelta?: number | null; isDefault: boolean; pending: boolean; pendingReason?: string;
+};
+export type ConfiguratorOption = { id: number; kind: OptionKind; label: string; pricing: OptionPricing; quantity?: number | null; unitCode?: string; required: boolean; defaultMaterialId?: number; candidates: Candidate[] };
+export type Configurator = {
+  productId: number; baseCode: string; categoryName?: string; dimensionsText?: string; manufacturingTimeText?: string; image?: FileDto; pricingMode: PricingMode; basePrice?: number | null;
+  labor: LaborLine[]; laborTotal?: number | null; options: ConfiguratorOption[]; freight: ChargeInfo; packaging: ChargeInfo; defaultValid: boolean; defaultErrors: Issue[];
+  defaultUnitPrice?: number | null; costsVisible: boolean; active: boolean;
+};
+export type OptionResult = { optionId: number; kind: OptionKind; label: string; materialId?: number; materialName?: string; typeName?: string; quantity?: number; unitCode?: string; unitPrice?: number; amount?: number; pending: boolean };
 export type CustomDimensionsRequest = { unit: string; length?: number | null; width?: number | null; height?: number | null; diameter?: number | null };
-export type CompositionPreview = { valid: boolean; errors: Issue[]; materials: MaterialResult[]; materialsCount: number; materialsCost?: number; manufacturingCost?: number; totalCost?: number; markupStrategy?: string; markupPercent?: number; unitPrice?: number };
+export type CompositionPreview = {
+  valid: boolean; errors: Issue[]; materials: MaterialResult[]; materialsCount: number; materialsCost?: number; manufacturingCost?: number; totalCost?: number; markupStrategy?: string; markupPercent?: number; unitPrice?: number | null;
+  laborCost?: number; optionsCost?: number; options: OptionResult[]; packagingCost?: number; packagingMode?: ChargeMode; freightCost?: number; freightMode?: ChargeMode; separateCharges?: number;
+  pricingMode: PricingMode; basePrice?: number | null;
+};
 
 export type RuleType = "UNIT_PRICE" | "PERCENTAGE" | "FIXED_AMOUNT" | "PER_UNIT" | "NO_CHANGE" | "PERCENT_OF_UNIT_PRICE" | "MATERIAL_SUBSTITUTION" | "REPLACE_COMPONENT";
 export type BaseType = "MATERIAL_UNIT_PRICE" | "REFERENCE_PRICE" | "CONSUMED_QUANTITY" | "NONE" | "BASE_COST" | "COMPONENT";
@@ -90,7 +127,7 @@ export type PricingRule = {
 // ---------------- clientes y proveedores
 export type Customer = { id: number; firstName: string; lastName?: string; displayName: string; tradeName?: string; legalName?: string; whatsapp?: string; email?: string; address?: string; city?: string; state?: string; postalCode?: string; rfc?: string; taxRegime?: string; taxNotes?: string; notes?: string; active: boolean; createdAt: string; updatedAt: string; version: number };
 export type DuplicateWarning = { id: number; displayName: string; whatsapp?: string; email?: string; reason: string };
-export type Supplier = { id: number; tradeName: string; legalName?: string; contactName?: string; phone?: string; email?: string; address?: string; specialties?: string; paymentTerms?: string; leadTimeDays?: number; notes?: string; active: boolean; createdAt: string; updatedAt: string; version: number };
+export type Supplier = { id: number; tradeName: string; legalName?: string; contactName?: string; phone?: string; email?: string; address?: string; specialties?: string; paymentTerms?: string; leadTimeDays?: number; notes?: string; active: boolean; createdAt: string; updatedAt: string; version: number; serviceType?: string | null };
 export type SupplierProduct = { productId: number; baseCode: string; name?: string; cost?: number; leadTimeDays?: number; notes?: string };
 export type SupplierMaterial = { materialId: number; code?: string; name: string; typeName: string; cost?: number; notes?: string; primary: boolean };
 
@@ -112,6 +149,13 @@ export type QuotationItem = {
   materialsText?: string; manufacturingTimeText?: string; customDimensions: boolean; custom?: CustomLine | null; quantity: number; unitPrice: number;
   discountType?: "PERCENT" | "AMOUNT"; discountValue: number; discountAmount: number; grossAmount: number; netAmount: number; separateFreight: number; separatePackaging: number;
   unitCost?: number; totalCost?: number; pricingSteps?: Step[];
+  options: { label: string; value: string }[]; components: ItemComponent[]; selections: Selection[]; freightAmount?: number | null; packagingAmount?: number | null;
+  manualPrice: boolean; optionsText?: string | null;
+};
+/** Concepto histórico de la partida (importes internos sólo con permiso de costos). */
+export type ItemComponent = {
+  kind: "LABOR" | "OPTION" | "MATERIAL" | "FREIGHT" | "PACKAGING"; concept?: string; optionId?: number; label: string; materialId?: number; materialName?: string;
+  materialTypeName?: string; supplierName?: string; quantity?: number | null; unitCode?: string; unitPrice?: number | null; amount?: number | null; chargeMode?: ChargeMode; fixed: boolean; adjusted: boolean;
 };
 export type QuotationDetail = {
   id: number; folio: string; rootId?: number; revisionOfId?: number; revisionNumber: number; customer: { id: number; name: string; whatsapp?: string; email?: string };
@@ -131,6 +175,7 @@ export type OrderListItem = { id: number; folio: string; quotationId: number; qu
 export type OrderItem = {
   id: number; productId: number; categoryName?: string; baseCode: string; description?: string; optionsText?: string; dimensionsText?: string; materialsText?: string; manufacturingTimeText?: string;
   imageUrl?: string; customDimensions: boolean; custom?: CustomLine | null; quantity: number; unitPrice: number; grossAmount: number; discountAmount: number; netAmount: number; unitCost?: number;
+  components?: ItemComponent[];
 };
 export type Assignment = { id: number; supplierId: number; supplierName: string; description: string; agreedCost?: number; advanceRequired?: number; totalPaid?: number; balance?: number; advancePending?: number; estimatedDelivery?: string; conditions?: string; status: string; itemIds: number[]; version: number };
 export type OrderDetail = {
@@ -167,6 +212,19 @@ export type Commercial = { currency: string; taxRate: number; markupStrategy?: s
 export type Term = { id?: number; title: string; body: string; sortOrder?: number; active: boolean };
 export type DocumentTemplates = { quotationPrefix: string; quotationPadding: number; quotationNext: number; orderPrefix: string; orderPadding: number; orderNext: number; footerNote?: string; terms: Term[] };
 export type AuditEntry = { id: number; userId?: number; userEmail?: string; action: string; entityType: string; entityId?: string; description: string; beforeData?: string; afterData?: string; createdAt: string };
+
+// ---------------- precios masivos y revisión
+export type BulkPreview = {
+  typeId: number; typeName: string; typeCode: string; currentStandardPrice?: number | null; newPrice: number; unit: string; total: number; affected: number; unchanged: number;
+  rows: { materialId: number; name: string; active: boolean; currentPrice?: number | null; currentUnit: string; newPrice: number; newUnit: string; changes: boolean }[];
+  excluded: { materialId: number; name: string; reason: string }[]; notice: string;
+};
+export type MaterialReview = {
+  types: { typeId: number; typeName: string; code: string; bulkPricing: boolean; standardPrice?: number | null; defaultUnit?: string; total: number; atStandardPrice: number; pendingPrice: number; pendingClassification: number }[];
+  notes: { id: number; migration: string; entityType: string; entityId?: number; note: string; createdAt: string }[];
+  pending: { id: number; name: string; typeName: string; unitCode: string; reason: string }[]; pendingTotal: number;
+};
+export type ConsolidationReport = { groups: number; productsInvolved: number; items: { reason: string; categoryName: string; prefix: string; products: { id: number; baseCode: string; active: boolean; dimensionsText: string }[] }[]; notice: string };
 
 // ---------------------------------------------------------------- Origen en el catálogo publicado (sólo lectura)
 export interface CatalogSource {

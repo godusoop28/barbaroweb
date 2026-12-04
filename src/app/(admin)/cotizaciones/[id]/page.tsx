@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, ErrorState, KeyValue, LoadingSkeleton, StatusBadge } from "@/components/ui/feedback";
 import { ConfirmDialog, Menu, Modal } from "@/components/ui/overlay";
+import { ItemComponents } from "@/components/commercial/item-components";
 import { Thumb } from "@/components/catalog/media";
 import { QuotationEditor } from "@/components/commercial/quotation-editor";
 import { PdfOptionsDialog } from "@/components/commercial/pdf-options";
@@ -142,6 +143,8 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                     {i.description && <p className="mt-1 text-[13px] text-stone">{i.description}</p>}
                     {(i.custom?.requestedDimensionsText ?? i.dimensionsText) && <p className="text-xs text-stone">Medidas: {i.custom?.requestedDimensionsText ?? i.dimensionsText}</p>}
                     {i.customDimensions && i.custom && <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial · original {i.custom.originalDimensionsText}</p>}
+                    <ItemComponents components={i.components} optionsText={i.optionsText} />
+                    {i.manualPrice && <p className="text-xs text-warning">Precio manual</p>}
                     {i.materialsText && <p className="text-xs text-stone">Materiales: {i.materialsText}</p>}
                     {i.manufacturingTimeText && <p className="text-xs text-stone">Fabricación: {i.manufacturingTimeText}</p>}
                     {i.custom?.adjustedCost != null && <p className="text-xs text-taupe">Costo de referencia {money(i.custom.referenceCost)} → ajustado {money(i.custom.adjustedCost)} (factor {i.custom.factor})</p>}
@@ -174,7 +177,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
               {d.lineDiscountsTotal > 0 && <Row label="Descuentos por partida" value={`−${money(d.lineDiscountsTotal)}`} />}
               {d.generalDiscountAmount > 0 && <Row label={`Descuento general${d.generalDiscountType === "PERCENT" ? ` (${percent(d.generalDiscountValue)})` : ""}`} value={`−${money(d.generalDiscountAmount)}`} />}
               {d.freightAmount > 0 && <Row label="Flete" value={money(d.freightAmount)} />}
-              {d.packagingAmount > 0 && <Row label="Embalaje" value={money(d.packagingAmount)} />}
+              {d.packagingAmount > 0 && <Row label="Emplaye" value={money(d.packagingAmount)} />}
               <Row label="Base de IVA" value={money(d.taxBase)} muted />
               {d.applyTax ? <Row label={`IVA ${percent(d.taxRate)}`} value={money(d.taxAmount)} /> : <Row label="IVA" value="Sin IVA" muted />}
               <div className="flex justify-between border-t border-line pt-2 text-lg font-semibold text-coffee"><dt>Total</dt><dd className="num">{money(d.total)}</dd></div>

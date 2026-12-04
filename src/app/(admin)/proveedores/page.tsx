@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceType } from "@/lib/labels";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ export default function SuppliersPage() {
     queryFn: () => api<Page<Supplier>>("/suppliers", { query: { q, active, page, sort: sort ? `${sort.field},${sort.dir}` : undefined } }) });
   const columns: ColumnDef<Supplier, unknown>[] = [
     { accessorKey: "tradeName", header: "Proveedor", meta: { sortField: "tradeName" }, cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span> },
-    { accessorKey: "specialties", header: "Especialidades", cell: ({ getValue }) => <span className="text-stone">{getValue<string>() ?? "—"}</span> },
+    { accessorKey: "specialties", header: "Especialidades", cell: ({ row }) => <span className="text-stone">{row.original.serviceType && <b className="font-medium text-charcoal">{serviceType[row.original.serviceType]} · </b>}{row.original.specialties ?? "—"}</span> },
     { accessorKey: "contactName", header: "Contacto", cell: ({ row }) => [row.original.contactName, row.original.phone].filter(Boolean).join(" · ") || "—" },
     { accessorKey: "leadTimeDays", header: "Entrega", meta: { sortField: "leadTimeDays" }, cell: ({ getValue }) => getValue<number>() != null ? `${getValue<number>()} días` : "—" },
     { id: "s", header: "Estado", cell: ({ row }) => <StatusBadge label={row.original.active ? "Activo" : "Inactivo"} tone={row.original.active ? "success" : "neutral"} /> },

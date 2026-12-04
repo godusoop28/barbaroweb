@@ -9,7 +9,7 @@ import { Calculator, Copy, FilePlus2, MoreHorizontal, Pencil, Power } from "luci
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { dateTime, money, number, percent } from "@/lib/format";
-import { adjustmentMethod, chargeMode, dimensionLabel, markupStrategy, priceStatus, referenceSource, scalingLabel, unitName } from "@/lib/labels";
+import { adjustmentMethod, chargeMode, dimensionLabel, markupStrategy, optionKind, optionPricing, pricingMode, priceStatus, referenceSource, scalingLabel, unitName } from "@/lib/labels";
 import type { CustomDimensionsRequest, PricingResponse, ProductDetail } from "@/types/api";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { Alert, Card, EmptyState, ErrorState, KeyValue, LoadingSkeleton, StatusB
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { ConfirmDialog, Menu } from "@/components/ui/overlay";
 import { Tabs } from "@/components/ui/tabs";
-import { ImageGallery, Thumb } from "@/components/catalog/media";
+import { ImageGallery, Thumb, thumbOf } from "@/components/catalog/media";
 import { PriceBreakdown } from "@/components/catalog/price-breakdown";
 import { ImagesEditor, SuppliersEditor } from "@/components/catalog/product-editors";
 import { CatalogSourcePanel } from "@/components/catalog/catalog-source";
@@ -89,13 +89,17 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 </Card>
                 <Card title="Precio">
                   <dl className="grid grid-cols-2 gap-4 p-5">
-                    <KeyValue label="Precio calculado (sin IVA)" value={p.pricing.valid && p.pricing.unitPrice != null ? <span className="num text-lg font-semibold text-coffee">{money(p.pricing.unitPrice)}</span> : <span className="text-sm text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span>} />
+                    <KeyValue label="Modalidad" value={pricingMode[p.pricingMode]?.label ?? "Calculado"} />
+                    {p.pricingMode !== "COST_PLUS" && <KeyValue label={p.pricingMode === "FIXED_PRICE" ? "Precio fijo" : "Precio base"} value={p.basePrice != null ? money(p.basePrice) : <span className="text-sm text-warning">Pendiente</span>} />}
+                    <KeyValue label="Precio de la configuración predeterminada (sin IVA)" value={p.pricing.valid && p.pricing.unitPrice != null ? <span className="num text-lg font-semibold text-coffee">{money(p.pricing.unitPrice)}</span> : <span className="text-sm text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span>} />
                     {p.costsVisible && <>
-                      <KeyValue label="Costo de materiales" value={p.pricing.valid ? money(p.pricing.materialsCost) : <span className="text-sm text-warning">Pendiente</span>} />
+                      <KeyValue label="Mano de obra fija" value={p.pricing.laborCost != null ? money(p.pricing.laborCost) : "—"} />
+                      <KeyValue label="Opciones predeterminadas" value={p.pricing.optionsCost != null ? money(p.pricing.optionsCost) : "—"} />
+                      <KeyValue label="Materiales fijos" value={p.pricing.valid ? money(p.pricing.materialsCost) : <span className="text-sm text-warning">Pendiente</span>} />
                       <KeyValue label="Costo total" value={p.pricing.valid ? money(p.pricing.totalCost) : <span className="text-sm text-warning">Pendiente</span>} />
                       <KeyValue label="Estrategia" value={p.markupStrategy ? `${markupStrategy[p.markupStrategy]} ${percent(p.markupPercent)}` : "Configuración general"} />
-                      <KeyValue label="Embalaje" value={`${money(p.packagingCost)} · ${chargeMode[p.packagingMode]}`} />
-                      <KeyValue label="Flete" value={`${money(p.freightCost)} · ${chargeMode[p.freightMode]}`} />
+                      <KeyValue label="Emplaye" value={`${money(p.packagingCost)} · ${chargeMode[p.packagingMode]}${p.packagingAdjustable ? " · ajustable" : ""}`} />
+                      <KeyValue label="Flete" value={`${money(p.freightCost)} · ${chargeMode[p.freightMode]}${p.freightAdjustable ? " · ajustable" : ""}`} />
                       {cd.enabled && cd.referenceCostSource === "SUPPLIER" && <KeyValue label="Costo del proveedor" value={money(cd.supplierReferenceCost)} />}
                     </>}
                   </dl>
@@ -110,7 +114,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
           ),
         },
-        { value: "materiales", label: `Materiales (${p.materials.length})`, content: <Card><MaterialsTable product={p} /></Card> },
+        { value: "configuracion", label: "Mano de obra y opciones", content: <ConfigurationView product={p} /> },
+        { value: "materiales", label: `Materiales fijos (${p.materials.length})`, content: <Card><MaterialsTable product={p} /></Card> },
         { value: "simular", label: "Calcular precio", content: <PriceSimulator product={p} /> },
         { value: "fotos", label: "Fotografías", content: <Card><ImagesEditor product={p} editable={editable} /></Card> },
         { value: "proveedores", label: "Proveedores", content: <Card><SuppliersEditor product={p} editable={editable} /></Card> },
@@ -208,6 +213,50 @@ function PriceSimulator({ product }: { product: ProductDetail }) {
             : !result.valid ? <Alert tone="warning" title="No se puede calcular"><ul className="list-disc pl-5">{result.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>
             : <PriceBreakdown result={result} />}
         </div>
+      </Card>
+    </div>
+  );
+}
+
+function ConfigurationView({ product: p }: { product: ProductDetail }) {
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Card title="Mano de obra fija" description="Bloqueada al cotizar.">
+        {p.labor.length === 0 ? <div className="p-5"><EmptyState title="Sin mano de obra" description="Edita el producto para registrar carpintería, tapicería u otros conceptos." /></div> : (
+          <ul className="divide-y divide-line">
+            {p.labor.map((l) => (
+              <li key={l.id} className="flex items-start justify-between gap-3 px-5 py-3 text-sm">
+                <span>{l.label}{l.supplierName && <span className="block text-xs text-stone">Proveedor: {l.supplierName}</span>}</span>
+                {l.pending ? <StatusBadge label="Importe pendiente" tone="warning" /> : p.costsVisible ? <span className="num">{money(l.amount)}</span> : <StatusBadge label="Capturado" tone="success" />}
+              </li>
+            ))}
+            {p.costsVisible && p.laborTotal != null && <li className="flex justify-between px-5 py-3 text-sm font-semibold text-coffee"><span>Total</span><span className="num">{money(p.laborTotal)}</span></li>}
+          </ul>
+        )}
+      </Card>
+      <Card title="Opciones personalizables" description="Lo que el vendedor puede elegir al cotizar.">
+        {p.options.length === 0 ? <div className="p-5"><EmptyState title="Sin opciones" description="Este producto se cotiza tal cual." /></div> : (
+          <ul className="divide-y divide-line">
+            {p.options.map((o) => (
+              <li key={o.id} className="space-y-1.5 px-5 py-3 text-sm">
+                <p className="flex flex-wrap items-center gap-2 font-medium">{o.label} <StatusBadge label={optionKind[o.kind]?.label ?? o.kind} tone="neutral" />{o.required && <span className="text-xs font-normal text-stone">obligatoria</span>}</p>
+                <p className="text-xs text-stone">{optionPricing[o.pricing]?.label}{o.pricing === "CONSUMPTION" && o.quantity != null && ` · ${number(o.quantity)} ${unitName[o.unitCode ?? ""] ?? o.unitCode ?? ""} por mueble`}</p>
+                {o.typeNames.length > 0 && <p className="text-xs text-stone">Tipos permitidos: {o.typeNames.join(", ")}</p>}
+                <p className="text-xs">Predeterminado: <b className="font-medium">{o.defaultMaterialName ?? "—"}</b></p>
+                {o.materials.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {o.materials.map((m) => (
+                      <span key={m.materialId} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-ivory py-0.5 pl-0.5 pr-2.5 text-xs">
+                        <Thumb url={thumbOf(m.image)} alt={m.name} className="h-5 w-5" rounded="rounded-full" />{m.name}
+                        {o.pricing === "PER_PRODUCT" && (m.pending ? <span className="text-warning">· pendiente</span> : p.costsVisible && m.productCost != null && <span className="num text-stone">· {money(m.productCost)}</span>)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </div>
   );

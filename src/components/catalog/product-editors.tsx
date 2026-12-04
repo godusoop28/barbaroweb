@@ -76,7 +76,7 @@ export function ImagesEditor({ product, editable }: { product: ProductDetail; ed
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
         {product.images.map((img) => (
           <figure key={img.id} className="overflow-hidden rounded-xl border border-line bg-white">
-            <Thumb url={img.file.url} alt={img.caption ?? product.baseCode} className="aspect-[4/3] w-full" rounded="rounded-none" />
+            <Thumb url={img.file.thumbUrl ?? img.file.url} alt={img.caption ?? product.baseCode} className="aspect-[4/3] w-full" rounded="rounded-none" />
             <figcaption className="flex items-center justify-between gap-2 p-2">
               {img.main ? <StatusBadge label="Principal" tone="accent" /> : editable ? <Button variant="ghost" size="sm" onClick={() => main.mutate(img.id)}>Hacer principal</Button> : <span />}
               {editable && <Button variant="ghost" size="icon" className="text-danger" aria-label="Eliminar fotografía" onClick={() => setRemoving(img.id)}><Trash2 className="h-4 w-4" /></Button>}

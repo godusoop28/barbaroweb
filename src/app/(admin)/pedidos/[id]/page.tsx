@@ -16,6 +16,7 @@ import { Alert, Card, ErrorState, KeyValue, LoadingSkeleton, StatusBadge } from 
 import { CurrencyInput, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { ConfirmDialog, Drawer, Modal } from "@/components/ui/overlay";
 import { Tabs } from "@/components/ui/tabs";
+import { ItemComponents } from "@/components/commercial/item-components";
 import { Thumb } from "@/components/catalog/media";
 import { PaymentForm } from "@/components/commercial/payment-form";
 import { PaymentHistory } from "@/components/commercial/lists";
@@ -163,7 +164,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <div className="flex justify-between"><dt className="text-stone">Productos</dt><dd className="num">{money(o.productsSubtotal)}</dd></div>
               {o.discountAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Descuentos</dt><dd className="num">−{money(o.discountAmount)}</dd></div>}
               {o.freightAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Flete</dt><dd className="num">{money(o.freightAmount)}</dd></div>}
-              {o.packagingAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Embalaje</dt><dd className="num">{money(o.packagingAmount)}</dd></div>}
+              {o.packagingAmount > 0 && <div className="flex justify-between"><dt className="text-stone">Emplaye</dt><dd className="num">{money(o.packagingAmount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-stone">Subtotal (sin IVA)</dt><dd className="num">{money(o.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-stone">{o.applyTax ? `IVA ${o.taxRate}%` : "IVA"}</dt><dd className="num">{o.applyTax ? money(o.taxAmount) : "Sin IVA"}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 font-semibold text-coffee"><dt>Total</dt><dd className="num">{money(o.total)}</dd></div>
@@ -184,6 +185,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                 {i.description && <p className="text-xs text-stone">{i.description}</p>}
                 {(i.custom?.requestedDimensionsText ?? i.dimensionsText) && <p className="text-xs text-stone">Medidas: {i.custom?.requestedDimensionsText ?? i.dimensionsText}</p>}
                 {i.customDimensions && <p className="inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial{i.custom?.originalDimensionsText && ` · original ${i.custom.originalDimensionsText}`}</p>}
+                <ItemComponents components={i.components} optionsText={i.optionsText} />
                 {i.materialsText && <p className="text-xs text-stone">Materiales: {i.materialsText}</p>}
                 {i.manufacturingTimeText && <p className="text-xs text-stone">Fabricación: {i.manufacturingTimeText}</p>}</div>
               <div className="text-right text-sm"><p className="num">{i.quantity} × {money(i.unitPrice)}</p><p className="num font-semibold">{money(i.netAmount)}</p></div>

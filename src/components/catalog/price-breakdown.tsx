@@ -63,7 +63,7 @@ export function PriceBreakdown({ result, compact }: { result: PricingResponse; c
           ))}
         </ul>
         {(result.separateFreight > 0 || result.separatePackaging > 0) && (
-          <p className="mt-2 text-xs text-stone">Flete ({money(result.separateFreight)}) y embalaje ({money(result.separatePackaging)}) se cobran aparte en la cotización.</p>
+          <p className="mt-2 text-xs text-stone">Flete ({money(result.separateFreight)}) y emplaye ({money(result.separatePackaging)}) se cobran aparte en la cotización.</p>
         )}
         {result.notice && <p className="mt-2 text-xs text-stone">{result.notice}</p>}
       </div>

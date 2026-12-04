@@ -17,6 +17,7 @@ import { Drawer } from "@/components/ui/overlay";
 import { DataTable, FilterBar, SearchInput, type SortState } from "@/components/ui/data-table";
 import { Tabs } from "@/components/ui/tabs";
 import { FileUploader, Thumb } from "@/components/catalog/media";
+import { BulkPricePanel, CatalogReviewPanel } from "@/components/catalog/bulk-price";
 import { useActiveUnits, useAllSuppliers, useMaterialTypes } from "@/hooks/use-catalog";
 import { useSession } from "@/providers/session";
 
@@ -146,6 +147,8 @@ export default function MaterialsPage() {
           </div>
         ) },
         { value: "tipos", label: "Tipos de material", content: types.data ? <TypesPanel types={types.data} /> : null },
+        { value: "precio-masivo", label: "Precio por tipo", hidden: !(can("PRICING_MANAGE") && can("SETTINGS_MANAGE")), content: types.data ? <BulkPricePanel types={types.data} /> : null },
+        { value: "revision", label: "Revisión del catálogo", hidden: !can("MATERIALS_MANAGE"), content: <CatalogReviewPanel /> },
       ]} />
       <Drawer open={edit.open} onOpenChange={(o) => !o && setEdit({ open: false })} title={edit.m ? `Editar ${edit.m.name}` : "Agregar material"}>
         {edit.open && types.data && <MaterialForm material={edit.m} types={types.data} onDone={() => setEdit({ open: false })} />}

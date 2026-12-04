@@ -95,7 +95,7 @@ export const referenceSource: Record<string, { label: string; help: string }> = 
 };
 
 export const chargeMode: Record<string, string> = {
-  IN_COST: "Incluido en el costo (lleva margen)",
+  IN_COST: "Incluido en el precio (lleva margen)",
   SEPARATE_CHARGE: "Cargo independiente en la cotización",
   ABSORBED: "Absorbido por la empresa (no se cobra)",
 };
@@ -112,4 +112,33 @@ export const actionLabel: Record<string, string> = {
   SUPPLIER_PAYMENT_REGISTERED: "Pago a proveedor", CUSTOMER_PAYMENT_VOIDED: "Cobro anulado", SUPPLIER_PAYMENT_VOIDED: "Pago anulado",
   PRODUCT_CREATED: "Producto creado", PRODUCT_UPDATED: "Producto modificado", PRODUCT_PRICE_CHANGED: "Cambio de costo/precio",
   MATERIAL_PRICE_CHANGED: "Cambio de precio de material", PRICING_RULE_CREATED: "Regla de precio creada", PRICING_RULE_UPDATED: "Regla de precio modificada",
+};
+
+// ---------------- configurador de producto (tercera iteración)
+export const laborConcept: Record<string, string> = {
+  CARPENTRY: "Mano de obra de carpintería",
+  UPHOLSTERY: "Mano de obra de tapicería",
+  OTHER: "Otra mano de obra fija",
+};
+
+export const optionKind: Record<string, { label: string; help: string }> = {
+  FABRIC: { label: "Tela", help: "El cliente elige la tela; se cobra el consumo en metros lineales por el precio vigente de la tela." },
+  WOOD: { label: "Madera", help: "El cliente elige la madera entre las compatibles, con el importe de cada una para este mueble." },
+  MATERIAL: { label: "Otro material", help: "Cualquier otro material personalizable (piel, cantera, herrería…)." },
+};
+
+export const optionPricing: Record<string, { label: string; help: string }> = {
+  CONSUMPTION: { label: "Consumo × precio vigente", help: "Cantidad por mueble (p. ej. 10 m) × precio por unidad del material elegido." },
+  PER_PRODUCT: { label: "Importe por mueble", help: "Cada material compatible tiene su importe para este mueble (p. ej. el que da el carpintero por la madera)." },
+};
+
+export const pricingMode: Record<string, { label: string; help: string }> = {
+  COST_PLUS: { label: "Calculado", help: "Precio = costo (mano de obra + materiales + opciones) con la estrategia de ganancia." },
+  BASE_PLUS_OPTIONS: { label: "Precio base + ajustes", help: "Precio base de la configuración predeterminada; al cambiar tela o madera se suma o resta la diferencia de costo con la misma estrategia." },
+  FIXED_PRICE: { label: "Precio fijo", help: "El precio no cambia con la personalización (sólo describe la partida)." },
+};
+
+/** Servicio del proveedor, independiente de su nombre. */
+export const serviceType: Record<string, string> = {
+  CARPENTRY: "Carpintería", UPHOLSTERY: "Tapicería", FREIGHT: "Flete", PACKAGING: "Emplaye", MATERIALS: "Materiales", OTHER: "Otro",
 };

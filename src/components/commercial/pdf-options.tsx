@@ -13,7 +13,7 @@ type Key = keyof PdfOptions;
 const COMMON: [Key, string][] = [
   ["logo", "Logotipo"], ["whatsapp", "WhatsApp del cliente"], ["photos", "Fotografías de los productos"], ["category", "Categoría"],
   ["measures", "Medidas"], ["materials", "Materiales"], ["manufacturingTime", "Tiempo de fabricación"], ["freight", "Flete desglosado"],
-  ["packaging", "Embalaje desglosado"], ["conditions", "Condiciones de venta"], ["notes", "Observaciones"],
+  ["packaging", "Emplaye desglosado"], ["conditions", "Condiciones de venta"], ["notes", "Observaciones"],
 ];
 const ORDER_ONLY: [Key, string][] = [["paymentHistory", "Historial de pagos"], ["paymentDetails", "Detalle de cada pago (método y referencia)"]];
 
