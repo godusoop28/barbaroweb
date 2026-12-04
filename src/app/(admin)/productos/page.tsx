@@ -18,6 +18,7 @@ import { Thumb } from "@/components/catalog/media";
 import { useAllMaterials, useAllSuppliers, useCategories } from "@/hooks/use-catalog";
 import { useSession } from "@/providers/session";
 import { cn } from "@/lib/utils";
+import { configStatus, costMethod as costMethodLabel, priceMethod as priceMethodLabel } from "@/lib/labels";
 
 export default function ProductsPage() {
   return <React.Suspense fallback={<LoadingSkeleton />}><Products /></React.Suspense>;
@@ -32,18 +33,21 @@ function Products() {
   const [materialId, setMaterialId] = React.useState("");
   const [supplierId, setSupplierId] = React.useState("");
   const [active, setActive] = React.useState("true");
+  const [costMethod, setCostMethod] = React.useState("");
+  const [status, setStatus] = React.useState("");
   const [page, setPage] = React.useState(0);
   const [sort, setSort] = React.useState<SortState>({ field: "baseCode", dir: "asc" });
   const [view, setView] = React.useState<"table" | "cards">("table");
   React.useEffect(() => setQ(params.get("q") ?? ""), [params]);
-  React.useEffect(() => setPage(0), [q, categoryId, materialId, supplierId, active]);
+  React.useEffect(() => setPage(0), [q, categoryId, materialId, supplierId, active, costMethod, status]);
 
   const categories = useCategories();
   const materials = useAllMaterials(can("MATERIALS_MANAGE", "PRODUCTS_VIEW"));
   const suppliers = useAllSuppliers(can("SUPPLIERS_MANAGE", "PRODUCTS_VIEW"));
+  const canCosts = can("COSTS_VIEW");
   const query = useQuery({
-    queryKey: ["products", { q, categoryId, materialId, supplierId, active, page, sort }],
-    queryFn: () => api<Page<ProductListItem>>("/products", { query: { q, categoryId, materialId, supplierId, active, page, size: view === "cards" ? 24 : 20, sort: sort ? `${sort.field},${sort.dir}` : undefined } }),
+    queryKey: ["products", { q, categoryId, materialId, supplierId, active, costMethod, status, page, sort }],
+    queryFn: () => api<Page<ProductListItem>>("/products", { query: { q, categoryId, materialId, supplierId, active, costMethod, status, page, size: view === "cards" ? 24 : 20, sort: sort ? `${sort.field},${sort.dir}` : undefined } }),
     placeholderData: (prev) => prev,
   });
 
@@ -53,7 +57,15 @@ function Products() {
     { accessorKey: "categoryName", header: "Categoría", cell: ({ getValue }) => <span className="text-stone">{getValue<string>()}</span> },
     { id: "dims", header: "Medidas", cell: ({ row }) => <span className="text-xs text-stone">{row.original.dimensionsText ?? "—"}</span> },
     { id: "mats", header: "Materiales", cell: ({ row }) => row.original.materialsCount || "—" },
-    { id: "price", header: "Precio (sin IVA)", cell: ({ row }) => row.original.priceReady && row.original.unitPrice != null ? <span className="num">{money(row.original.unitPrice)}</span> : <span className="text-xs text-warning">PENDIENTE DE CONFIGURACIÓN DE COSTOS</span> },
+    ...(canCosts ? [
+      { id: "method", header: "Costo · precio", cell: ({ row }: { row: { original: ProductListItem } }) => (
+        <span className="text-xs text-stone">{costMethodLabel[row.original.costMethod]?.short} · {priceMethodLabel[row.original.priceMethod]?.short}
+          {row.original.costItemsCount > 0 && <span className="block">{row.original.costItemsCount} presupuesto(s)</span>}</span>) },
+      { id: "cost", header: "Costo total", cell: ({ row }: { row: { original: ProductListItem } }) => row.original.costKnown && row.original.totalCost != null
+        ? <span className="num">{money(row.original.totalCost)}</span> : <span className="text-xs text-warning">Pendiente</span> },
+    ] as ColumnDef<ProductListItem, unknown>[] : []),
+    { id: "price", header: "Precio (sin IVA)", cell: ({ row }) => row.original.priceReady && row.original.unitPrice != null ? <span className="num">{money(row.original.unitPrice)}</span> : <span className="text-xs text-warning">PENDIENTE DE CONFIGURACIÓN</span> },
+    ...(canCosts ? [{ id: "config", header: "Configuración", cell: ({ row }: { row: { original: ProductListItem } }) => <StatusBadge {...configStatus[row.original.configStatus]} /> }] as ColumnDef<ProductListItem, unknown>[] : []),
     { id: "status", header: "Estado", cell: ({ row }) => <StatusBadge label={row.original.active ? "Activo" : "Inactivo"} tone={row.original.active ? "success" : "neutral"} /> },
   ];
 
@@ -76,6 +88,18 @@ function Products() {
             <option value="">Cualquier proveedor</option>
             {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.tradeName}</option>)}
           </Select>
+          {canCosts && (
+            <>
+              <Select value={costMethod} onChange={(e) => setCostMethod(e.target.value)} className="sm:w-44" aria-label="Método de costo">
+                <option value="">Cualquier método de costo</option>
+                {Object.entries(costMethodLabel).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
+              </Select>
+              <Select value={status} onChange={(e) => setStatus(e.target.value)} className="sm:w-40" aria-label="Configuración">
+                <option value="">Cualquier configuración</option>
+                {Object.entries(configStatus).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
+              </Select>
+            </>
+          )}
           <Select value={active} onChange={(e) => setActive(e.target.value)} className="sm:w-36" aria-label="Estado">
             <option value="true">Activos</option><option value="false">Inactivos</option><option value="">Todos</option>
           </Select>
@@ -100,7 +124,7 @@ function Products() {
                       <p className="text-xs text-stone">{p.categoryName}</p>
                       <p className="num mt-0.5 font-serif text-lg text-coffee">{p.baseCode}</p>
                       <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs text-stone">{p.priceReady && p.unitPrice != null ? money(p.unitPrice) : "PENDIENTE DE CONFIGURACIÓN DE COSTOS"}</span>
+                        <span className="text-xs text-stone">{p.priceReady && p.unitPrice != null ? money(p.unitPrice) : "PENDIENTE DE CONFIGURACIÓN"}</span>
                         {!p.active && <StatusBadge label="Inactivo" />}
                       </div>
                     </div>

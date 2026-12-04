@@ -4,28 +4,44 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Plus, Trash2, UserPlus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import type { CompositionPreview, CostBasis, Material, ProductDetail, Scaling } from "@/types/api";
-import { adjustmentMethod, chargeMode, costBasisLabel, dimensionLabel, markupStrategy, priceStatus, referenceSource, scalingLabel, timeUnit, unitName } from "@/lib/labels";
-import { money } from "@/lib/format";
+import type {
+  CatalogSource, CompositionPreview, CostMethod, ItemScaling, Material, MaterialCostMode, PriceMethod, ProductDetail, Scaling, Supplier,
+} from "@/types/api";
+import {
+  adjustmentMethod, chargeMode, costMethod as costMethodLabel, dimensionLabel, itemScaling, markupStrategy, materialCostMode, priceMethod as priceMethodLabel,
+  priceStatus, referenceSource, scalingLabel, timeUnit, unitName,
+} from "@/lib/labels";
+import { money, percent } from "@/lib/format";
 import { cn, toNumberOrNull } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, StatusBadge } from "@/components/ui/feedback";
 import { Checkbox, CurrencyInput, Field, Input, PercentageInput, Select, Textarea } from "@/components/ui/field";
 import { SearchInput } from "@/components/ui/data-table";
-import { useAllMaterials, useCategories } from "@/hooks/use-catalog";
+import { Modal } from "@/components/ui/overlay";
+import { useAllMaterials, useAllSuppliers, useCategories } from "@/hooks/use-catalog";
 import { useSession } from "@/providers/session";
 import { Thumb } from "./media";
 
 const s = (v?: number | null) => (v === undefined || v === null ? "" : String(v));
-/** PER_PRODUCT: el carpintero da un precio por este mueble (no se calcula por cantidad). */
-type Selected = { quantity: string; scaling: Scaling; costBasis: CostBasis; productCost: string };
+
+/** Material marcado en el checklist y su participación económica. */
+export type Selected = { quantity: string; scaling: Scaling; mode: MaterialCostMode; productCost: string; includedKey: string | null };
+
+/** Fila de "Presupuestos y costos de fabricación". key: identificador local (los materiales incluidos la referencian). */
+type ItemRow = {
+  key: string; id?: number; concept: string; supplierId: string; amount: string; quantity: string; scaling: ItemScaling;
+  budgetDate: string; budgetReference: string; validationStatus?: string; sourceReference?: string | null;
+};
 
 type FormState = {
   baseCode: string; categoryId: string; active: boolean;
   timeValue: string; timeMax: string; timeUnit: string; internalNotes: string;
   dimensionUnit: string; length: string; width: string; height: string; diameter: string; specialDimensions: string;
   markupStrategy: string; markupPercent: string; packagingCost: string; packagingMode: string; freightCost: string; freightMode: string;
+  logisticsCost: string; logisticsMode: string;
+  costMethod: CostMethod; priceMethod: PriceMethod; manualPrice: string; manualPriceSource: string;
   customEnabled: boolean; referenceDimension: string; adjustmentMethod: string; referenceCostSource: string; supplierReferenceCost: string; customMin: string; customMax: string;
 };
 
@@ -36,11 +52,16 @@ function initial(p?: ProductDetail): FormState {
     timeValue: s(p?.manufacturingTimeValue), timeMax: s(p?.manufacturingTimeMax), timeUnit: p?.manufacturingTimeUnit ?? "WEEKS", internalNotes: p?.internalNotes ?? "",
     dimensionUnit: p?.dimensionUnit ?? "cm", length: s(p?.length), width: s(p?.width), height: s(p?.height), diameter: s(p?.diameter), specialDimensions: p?.specialDimensions ?? "",
     markupStrategy: p?.markupStrategy ?? "", markupPercent: s(p?.markupPercent), packagingCost: s(p?.packagingCost), packagingMode: p?.packagingMode ?? "IN_COST",
-    freightCost: s(p?.freightCost), freightMode: p?.freightMode ?? "IN_COST",
+    freightCost: s(p?.freightCost), freightMode: p?.freightMode ?? "IN_COST", logisticsCost: s(p?.logisticsCost), logisticsMode: p?.logisticsMode ?? "IN_COST",
+    costMethod: p?.costMethod ?? "AUTOMATIC", priceMethod: p?.priceMethod ?? "AUTOMATIC", manualPrice: s(p?.manualPrice), manualPriceSource: p?.manualPriceSource ?? "",
     customEnabled: c?.enabled ?? false, referenceDimension: c?.referenceDimension ?? "LENGTH", adjustmentMethod: c?.adjustmentMethod ?? "PROPORTIONAL",
     referenceCostSource: c?.referenceCostSource ?? "MATERIALS", supplierReferenceCost: s(c?.supplierReferenceCost), customMin: s(c?.minMeasure), customMax: s(c?.maxMeasure),
   };
 }
+
+let keySeq = 0;
+const newKey = () => `n${++keySeq}`;
+const emptyRow = (): ItemRow => ({ key: newKey(), concept: "", supplierId: "", amount: "", quantity: "1", scaling: "LINEAR", budgetDate: "", budgetReference: "" });
 
 function useDebounced<T>(value: T, ms = 400): T {
   const [v, setV] = React.useState(value);
@@ -56,40 +77,69 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const canSeeCosts = can("COSTS_VIEW");
   const categories = useCategories(true);
   const materials = useAllMaterials();
+  const suppliers = useAllSuppliers(canSeeCosts);
   const [v, setV] = React.useState<FormState>(() => initial(product));
+  const [items, setItems] = React.useState<ItemRow[]>(() => (product?.costItems ?? []).map((i) => ({
+    key: `id${i.id}`, id: i.id, concept: i.concept, supplierId: i.supplierId ? String(i.supplierId) : "", amount: s(i.amount), quantity: s(i.quantity) || "1",
+    scaling: i.scaling, budgetDate: i.budgetDate ?? "", budgetReference: i.budgetReference ?? "", validationStatus: i.validationStatus, sourceReference: i.sourceReference,
+  })));
   const [selected, setSelected] = React.useState<Record<number, Selected>>(() =>
     Object.fromEntries((product?.materials ?? []).map((m) => [m.materialId, {
-      quantity: m.quantity != null ? String(m.quantity) : "1", scaling: m.scaling, costBasis: m.costBasis ?? "PER_UNIT",
-      productCost: m.productCost != null ? String(m.productCost) : "",
+      quantity: s(m.quantity), scaling: m.scaling, mode: m.costMode ?? (m.costBasis === "PER_PRODUCT" ? "MANUAL" : "AUTOMATIC"),
+      productCost: s(m.productCost), includedKey: m.includedInCostItemId ? `id${m.includedInCostItemId}` : null,
     }])));
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [dirty, setDirty] = React.useState(false);
   const set = <K extends keyof FormState>(k: K, value: FormState[K]) => { setV((x) => ({ ...x, [k]: value })); setDirty(true); };
+  const priceInput = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     if (product || !v.categoryId) return;
     api<{ code: string }>("/products/next-code", { query: { categoryId: v.categoryId } }).then((r) => setV((x) => ({ ...x, baseCode: r.code }))).catch(() => undefined);
   }, [v.categoryId, product]);
 
-  const composition = Object.entries(selected).map(([id, x]) => x.costBasis === "PER_PRODUCT"
-    ? { materialId: Number(id), quantity: null, scaling: x.scaling, costBasis: x.costBasis, productCost: toNumberOrNull(x.productCost) }
-    : { materialId: Number(id), quantity: toNumberOrNull(x.quantity), scaling: x.scaling, costBasis: x.costBasis, productCost: null });
-  const previewBody = useDebounced(JSON.stringify({
-    productId: product?.id ?? null, materials: composition.filter((c) => c.costBasis === "PER_PRODUCT" || (c.quantity && c.quantity > 0)),
-    packagingCost: toNumberOrNull(v.packagingCost), packagingMode: v.packagingMode, freightCost: toNumberOrNull(v.freightCost), freightMode: v.freightMode,
-    markupStrategy: v.markupStrategy || null, markupPercent: toNumberOrNull(v.markupPercent),
+  const usesItems = v.costMethod !== "AUTOMATIC";
+  const itemIndex = (key: string | null) => (key ? items.findIndex((r) => r.key === key) : -1);
+  const composition = Object.entries(selected).map(([id, x]) => {
+    const idx = x.mode === "INCLUDED" && usesItems ? itemIndex(x.includedKey) : -1;
+    return {
+      materialId: Number(id), quantity: x.mode === "MANUAL" ? null : toNumberOrNull(x.quantity), scaling: x.scaling, costMode: x.mode,
+      productCost: x.mode === "MANUAL" ? toNumberOrNull(x.productCost) : null, includedInCostItemIndex: idx >= 0 ? idx : null,
+    };
+  });
+  const costItems = items.map((r) => ({
+    id: r.id ?? null, concept: r.concept.trim() || null, supplierId: r.supplierId ? Number(r.supplierId) : null, materialId: null, costType: null,
+    amount: toNumberOrNull(r.amount), quantity: toNumberOrNull(r.quantity) ?? 1, scaling: r.scaling, budgetDate: r.budgetDate || null,
+    budgetReference: r.budgetReference.trim() || null, notes: null, active: true,
   }));
+
+  const previewBody = useDebounced(JSON.stringify({
+    productId: product?.id ?? null,
+    materials: composition.filter((c) => c.costMode !== "AUTOMATIC" || (c.quantity && c.quantity > 0)),
+    packagingCost: toNumberOrNull(v.packagingCost), packagingMode: v.packagingMode, freightCost: toNumberOrNull(v.freightCost), freightMode: v.freightMode,
+    logisticsCost: toNumberOrNull(v.logisticsCost), logisticsMode: v.logisticsMode,
+    markupStrategy: v.markupStrategy || null, markupPercent: toNumberOrNull(v.markupPercent),
+    costMethod: v.costMethod, priceMethod: v.priceMethod, manualPrice: toNumberOrNull(v.manualPrice),
+    costItems: usesItems ? costItems.map((c) => ({ concept: c.concept, supplierId: c.supplierId, costType: null, amount: c.amount, quantity: c.quantity, scaling: c.scaling })) : [],
+  }));
+  const hasEconomics = composition.length > 0 || (usesItems && items.length > 0) || (v.priceMethod === "MANUAL" && !!v.manualPrice);
   const preview = useQuery({
-    queryKey: ["composition-preview", previewBody], enabled: canSeeCosts && composition.length > 0, placeholderData: (p) => p,
+    queryKey: ["composition-preview", previewBody], enabled: canSeeCosts && hasEconomics, placeholderData: (p) => p,
     queryFn: () => api<CompositionPreview>("/pricing/composition-preview", { method: "POST", body: JSON.parse(previewBody) }),
   });
+  const catalog = useQuery({
+    queryKey: ["product", product?.id, "catalog-source"], enabled: !!product && canPrice,
+    queryFn: () => api<CatalogSource>(`/products/${product!.id}/catalog-source`),
+  });
+  const catalogPrices = (catalog.data?.priceReferences ?? []).filter((r) => r.referencePriceMxn != null && r.referencePriceMxn > 0);
 
   const save = useMutation({
     mutationFn: () => {
       const local: Record<string, string> = {};
       if (!v.categoryId) local.categoryId = "Selecciona la categoría.";
-      if (composition.some((c) => c.costBasis === "PER_UNIT" && (!c.quantity || c.quantity <= 0))) local.materials = "Indica una cantidad mayor a cero para cada material seleccionado.";
+      if (composition.some((c) => c.costMode === "AUTOMATIC" && (!c.quantity || c.quantity <= 0))) local.materials = "Indica una cantidad mayor a cero para cada material que se calcula por cantidad.";
       if (v.timeMax && v.timeValue && Number(v.timeMax) < Number(v.timeValue)) local.manufacturingTimeMax = "El máximo debe ser mayor o igual al tiempo mínimo.";
+      if (canPrice && v.priceMethod === "MANUAL" && !(toNumberOrNull(v.manualPrice)! > 0)) local.manualPrice = "Indica el precio de venta (sin IVA) o usa el precio automático.";
       if (Object.keys(local).length) { setErrors(local); throw new ApiError(400, "Revisa los campos marcados."); }
       const body = {
         baseCode: v.baseCode || null, categoryId: Number(v.categoryId), active: v.active,
@@ -98,13 +148,15 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         height: toNumberOrNull(v.height), diameter: toNumberOrNull(v.diameter), specialDimensions: v.specialDimensions || null,
         ...(canPrice ? {
           markupStrategy: v.markupStrategy || null, markupPercent: toNumberOrNull(v.markupPercent), packagingCost: toNumberOrNull(v.packagingCost), packagingMode: v.packagingMode,
-          freightCost: toNumberOrNull(v.freightCost), freightMode: v.freightMode,
+          freightCost: toNumberOrNull(v.freightCost), freightMode: v.freightMode, logisticsCost: toNumberOrNull(v.logisticsCost) ?? 0, logisticsMode: v.logisticsMode,
+          costMethod: v.costMethod, priceMethod: v.priceMethod, manualPrice: toNumberOrNull(v.manualPrice), manualPriceSource: v.manualPriceSource || null,
+          costItems,
         } : {}),
         customDimensionsEnabled: v.customEnabled,
         referenceDimension: v.customEnabled ? v.referenceDimension : null,
         adjustmentMethod: v.customEnabled ? v.adjustmentMethod : null,
-        referenceCostSource: v.customEnabled ? v.referenceCostSource : null,
-        ...(canPrice ? { supplierReferenceCost: v.customEnabled && v.referenceCostSource === "SUPPLIER" ? toNumberOrNull(v.supplierReferenceCost) : null } : {}),
+        referenceCostSource: v.customEnabled ? (v.costMethod === "AUTOMATIC" ? v.referenceCostSource : "MATERIALS") : null,
+        ...(canPrice ? { supplierReferenceCost: v.customEnabled && v.referenceCostSource === "SUPPLIER" && v.costMethod === "AUTOMATIC" ? toNumberOrNull(v.supplierReferenceCost) : null } : {}),
         customMinMeasure: v.customEnabled ? toNumberOrNull(v.customMin) : null, customMaxMeasure: v.customEnabled ? toNumberOrNull(v.customMax) : null,
         materials: composition, version: product?.version,
       };
@@ -125,9 +177,23 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
   const unit = v.dimensionUnit;
   const refKey = ({ LENGTH: "length", WIDTH: "width", HEIGHT: "height", DIAMETER: "diameter" } as const)[v.referenceDimension as "LENGTH"];
+  const setManual = (value: number | null | undefined, source: string) => {
+    if (value == null) return;
+    setV((x) => ({ ...x, priceMethod: "MANUAL", manualPrice: String(value), manualPriceSource: source }));
+    setDirty(true);
+  };
+  const updItems = (next: ItemRow[]) => {
+    setItems(next);
+    setDirty(true);
+    // Materiales incluidos en un concepto eliminado quedan sin referencia
+    const keys = new Set(next.map((r) => r.key));
+    setSelected((cur) => Object.fromEntries(Object.entries(cur).map(([k, x]) => [k, x.includedKey && !keys.has(x.includedKey) ? { ...x, includedKey: null } : x])));
+  };
+  const p = preview.data;
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); setErrors({}); save.mutate(); }} className="space-y-5" noValidate>
+      {/* 1 · Información general */}
       <Card title="Información general">
         <div className="grid gap-4 p-5 md:grid-cols-3">
           <Field label="Código" required error={errors.baseCode} hint={product ? "Cambiarlo no altera cotizaciones ya emitidas." : "Se sugiere por categoría; puedes conservar el código del catálogo."}>
@@ -149,6 +215,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         </div>
       </Card>
 
+      {/* 2 · Medidas */}
       <Card title="Medidas" description="Captura sólo las que apliquen.">
         <div className="grid grid-cols-2 gap-4 p-5 md:grid-cols-5">
           <Field label="Unidad"><Select value={v.dimensionUnit} onChange={(e) => set("dimensionUnit", e.target.value)}><option value="cm">cm</option><option value="m">m</option><option value="mm">mm</option><option value="in">pulgadas</option></Select></Field>
@@ -161,29 +228,92 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         </div>
       </Card>
 
+      {/* 3 · Materiales */}
       <MaterialChecklist materials={materials.data ?? []} loading={materials.isLoading} selected={selected} error={errors.materials}
-        onChange={(next) => { setSelected(next); setDirty(true); }} showPrices={canSeeCosts} canEditCost={canPrice} />
+        onChange={(next) => { setSelected(next); setDirty(true); }} showPrices={canSeeCosts} showModes={canSeeCosts} canEditCost={canPrice}
+        costMethod={v.costMethod} costItems={usesItems ? items.map((r, i) => ({ key: r.key, label: rowLabel(r, i, suppliers.data) })) : []} />
 
+      {/* 4 · Costos de fabricación */}
+      {canSeeCosts && (
+        <Card title="Costos de fabricación" description="Elige cómo se obtiene el costo de fabricación de este mueble.">
+          <div className="space-y-4 p-5">
+            <Choice name="costMethod" value={v.costMethod} options={costMethodLabel} disabled={!canPrice} onChange={(k) => set("costMethod", k as CostMethod)} columns={3} />
+            {usesItems ? (
+              <CostItemsTable rows={items} onChange={updItems} suppliers={suppliers.data ?? []} readOnly={!canPrice}
+                canCreateSupplier={can("SUPPLIERS_MANAGE")} onSupplierCreated={() => qc.invalidateQueries({ queryKey: ["suppliers"] })} />
+            ) : items.length > 0 ? (
+              <Alert tone="info">Hay {items.length} presupuesto(s) registrado(s) que no se suman con el método automático. Cambia a Manual o Mixto para usarlos.</Alert>
+            ) : null}
+          </div>
+        </Card>
+      )}
+
+      {/* 5 · Flete y embalaje */}
       {canPrice ? (
-        <Card title="Ganancia, embalaje y flete" description="Vacío = usa la estrategia de la configuración general.">
+        <Card title="Flete y embalaje" description="Se configuran en el producto; la cotización los toma de aquí.">
           <div className="grid gap-4 p-5 md:grid-cols-3">
-            <Field label="Estrategia de ganancia">
-              <Select value={v.markupStrategy} onChange={(e) => set("markupStrategy", e.target.value)}><option value="">Usar configuración general</option>{Object.entries(markupStrategy).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-            </Field>
-            <Field label="Porcentaje" error={errors.markupPercent} hint={v.markupStrategy === "MARGIN_ON_SALE" ? "Margen sobre el precio de venta (menor a 100%)." : "Incremento sobre el costo."}>
-              <PercentageInput value={v.markupPercent} disabled={!v.markupStrategy} onChange={(e) => set("markupPercent", e.target.value)} />
-            </Field>
-            <span className="hidden md:block" />
-            <Field label="Costo de embalaje" error={errors.packagingCost}><CurrencyInput value={v.packagingCost} onChange={(e) => set("packagingCost", e.target.value)} /></Field>
+            <Field label="Costo de embalaje (emplaye, empaque)" error={errors.packagingCost}><CurrencyInput value={v.packagingCost} onChange={(e) => set("packagingCost", e.target.value)} /></Field>
             <Field label="Embalaje se maneja como" className="md:col-span-2"><Select value={v.packagingMode} onChange={(e) => set("packagingMode", e.target.value)}>{Object.entries(chargeMode).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
             <Field label="Costo de flete" error={errors.freightCost}><CurrencyInput value={v.freightCost} onChange={(e) => set("freightCost", e.target.value)} /></Field>
             <Field label="Flete se maneja como" className="md:col-span-2"><Select value={v.freightMode} onChange={(e) => set("freightMode", e.target.value)}>{Object.entries(chargeMode).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
+            <Field label="Flete y embalaje juntos" error={errors.logisticsCost} hint="Cuando el importe incluye ambos (no se divide).">
+              <CurrencyInput value={v.logisticsCost} onChange={(e) => set("logisticsCost", e.target.value)} />
+            </Field>
+            <Field label="Flete y embalaje se maneja como" className="md:col-span-2"><Select value={v.logisticsMode} onChange={(e) => set("logisticsMode", e.target.value)}>{Object.entries(chargeMode).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
           </div>
         </Card>
       ) : (
-        <Alert tone="info">La estrategia de ganancia, el embalaje y el flete los define una persona con permiso para administrar precios.</Alert>
+        <Alert tone="info">El flete, el embalaje y el precio de venta los define una persona con permiso para administrar precios.</Alert>
       )}
 
+      {/* 6 · Precio de venta */}
+      {canPrice && (
+        <Card title="Precio de venta" description="Independiente del método de costo. Precios sin IVA.">
+          <div className="space-y-4 p-5">
+            <Choice name="priceMethod" value={v.priceMethod} options={priceMethodLabel} onChange={(k) => set("priceMethod", k as PriceMethod)} columns={2} />
+            <div className="grid gap-4 md:grid-cols-3">
+              <Field label={v.priceMethod === "MANUAL" ? "Estrategia para el precio sugerido" : "Estrategia de ganancia"} hint="Vacío = configuración general.">
+                <Select value={v.markupStrategy} onChange={(e) => set("markupStrategy", e.target.value)}><option value="">Usar configuración general</option>{Object.entries(markupStrategy).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+              </Field>
+              <Field label="Porcentaje" error={errors.markupPercent} hint={v.markupStrategy === "MARGIN_ON_SALE" ? "Precio = costo ÷ (1 − %). Menor a 100%." : "Precio = costo × (1 + %). ×1.5 = 50%."}>
+                <PercentageInput value={v.markupPercent} disabled={!v.markupStrategy} onChange={(e) => set("markupPercent", e.target.value)} />
+              </Field>
+              {v.priceMethod === "MANUAL" && (
+                <Field label="Precio de venta (sin IVA)" required error={errors.manualPrice}
+                  hint={v.manualPriceSource === "FILE" ? "Tomado del archivo de precios (pendiente de validar)." : v.manualPriceSource === "CATALOG" ? "Tomado del catálogo." : undefined}>
+                  <CurrencyInput ref={priceInput} value={v.manualPrice} onChange={(e) => { set("manualPrice", e.target.value); set("manualPriceSource", "MANUAL"); }} />
+                </Field>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={p?.suggestedPrice == null} onClick={() => setManual(p?.suggestedPrice, "SUGGESTED")}>
+                Usar precio sugerido{p?.suggestedPrice != null ? ` (${money(p.suggestedPrice)})` : ""}
+              </Button>
+              {catalogPrices.length === 1 && (
+                <Button size="sm" variant="outline" onClick={() => setManual(catalogPrices[0].referencePriceMxn, "CATALOG")}>Usar precio de catálogo ({money(catalogPrices[0].referencePriceMxn)})</Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => { set("priceMethod", "MANUAL"); setTimeout(() => priceInput.current?.focus(), 0); }}>Establecer precio manual</Button>
+            </div>
+            {catalogPrices.length > 1 && (
+              <div className="rounded-xl border border-line bg-white p-3">
+                <p className="mb-2 text-xs text-stone">Precios del catálogo para este producto (elige la condición correcta):</p>
+                <div className="flex flex-wrap gap-2">
+                  {catalogPrices.map((r) => (
+                    <Button key={r.id} size="sm" variant="secondary" onClick={() => setManual(r.referencePriceMxn, "CATALOG")}>
+                      {r.materialCondition ?? r.presentationLabel ?? "Catálogo"} · {money(r.referencePriceMxn)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* 7 · Resumen económico */}
+      {canSeeCosts && hasEconomics && p && <EconomicSummary preview={p} />}
+
+      {/* 8 · Medidas personalizadas */}
       <Card title="Medidas personalizadas" description="Permite cotizar este producto en otra medida usando regla de tres.">
         <div className="space-y-4 p-5">
           <Checkbox label="Permitir medidas personalizadas" checked={v.customEnabled} onChange={(e) => set("customEnabled", e.target.checked)} />
@@ -194,7 +324,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               </Field>
               <Field label={`Medida mínima (${unit})`} error={errors.customMinMeasure}><Input type="number" step="0.01" min={0} value={v.customMin} onChange={(e) => set("customMin", e.target.value)} /></Field>
               <Field label={`Medida máxima (${unit})`} error={errors.customMaxMeasure}><Input type="number" step="0.01" min={0} value={v.customMax} onChange={(e) => set("customMax", e.target.value)} /></Field>
-              <Field label="Método de ajuste" className="md:col-span-3">
+              <Field label="Método de ajuste" className="md:col-span-3" hint={v.adjustmentMethod === "BY_COMPONENTS" ? "Cada material y presupuesto se ajusta según lo indicado en su fila (proporcional, superficie, fijo o manual)." : undefined}>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {Object.entries(adjustmentMethod).map(([k, m]) => (
                     <label key={k} className="flex cursor-pointer gap-3 rounded-xl border border-line bg-white p-3 has-[:checked]:border-coffee has-[:checked]:ring-1 has-[:checked]:ring-coffee">
@@ -205,20 +335,22 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                   ))}
                 </div>
               </Field>
-              <Field label="Costo de referencia" className="md:col-span-3" error={errors.referenceCostSource} hint="Se usa uno u otro, nunca ambos.">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {Object.entries(referenceSource).map(([k, m]) => {
-                    const disabled = k === "SUPPLIER" && v.adjustmentMethod === "BY_COMPONENTS";
-                    return (
-                      <label key={k} className={cn("flex gap-3 rounded-xl border border-line bg-white p-3 has-[:checked]:border-coffee has-[:checked]:ring-1 has-[:checked]:ring-coffee", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
-                        <input type="radio" name="referenceCostSource" value={k} disabled={disabled} checked={v.referenceCostSource === k} onChange={() => set("referenceCostSource", k)} className="mt-1 accent-[#402622]" />
-                        <span><span className="block text-sm font-medium">{m.label}</span><span className="text-xs text-stone">{disabled ? "No disponible con el método por componentes." : m.help}</span></span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </Field>
-              {v.referenceCostSource === "SUPPLIER" && (canPrice ? (
+              {v.costMethod === "AUTOMATIC" && (
+                <Field label="Costo de referencia" className="md:col-span-3" error={errors.referenceCostSource} hint="Se usa uno u otro, nunca ambos.">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {Object.entries(referenceSource).map(([k, m]) => {
+                      const disabled = k === "SUPPLIER" && v.adjustmentMethod === "BY_COMPONENTS";
+                      return (
+                        <label key={k} className={cn("flex gap-3 rounded-xl border border-line bg-white p-3 has-[:checked]:border-coffee has-[:checked]:ring-1 has-[:checked]:ring-coffee", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+                          <input type="radio" name="referenceCostSource" value={k} disabled={disabled} checked={v.referenceCostSource === k} onChange={() => set("referenceCostSource", k)} className="mt-1 accent-[#402622]" />
+                          <span><span className="block text-sm font-medium">{m.label}</span><span className="text-xs text-stone">{disabled ? "No disponible con el método por componentes." : m.help}</span></span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </Field>
+              )}
+              {v.costMethod === "AUTOMATIC" && v.referenceCostSource === "SUPPLIER" && (canPrice ? (
                 <Field label="Costo del proveedor (pieza completa, medidas originales)" error={errors.supplierReferenceCost} className="md:col-span-2">
                   <CurrencyInput value={v.supplierReferenceCost} onChange={(e) => set("supplierReferenceCost", e.target.value)} />
                 </Field>
@@ -228,23 +360,152 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         </div>
       </Card>
 
-      {canSeeCosts && composition.length > 0 && preview.data && (
-        <Card title="Vista previa del precio" description="Calculada con las medidas originales y los precios vigentes de los materiales. No incluye IVA.">
-          <div className="grid gap-4 p-5 sm:grid-cols-4">
-            <Metric label="Materiales" value={preview.data.materialsCount} />
-            <Metric label="Costo de materiales" value={money(preview.data.materialsCost)} />
-            <Metric label="Costo total" value={money(preview.data.totalCost)} />
-            <Metric label="Precio sugerido" value={preview.data.valid ? money(preview.data.unitPrice) : "Pendiente"} strong />
-          </div>
-          {!preview.data.valid && <div className="px-5 pb-5"><Alert tone="warning"><ul className="list-disc pl-5">{preview.data.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert></div>}
-        </Card>
-      )}
-
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-line bg-ivory/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <Button variant="outline" onClick={() => router.back()}>Cancelar</Button>
         <Button type="submit" loading={save.isPending} disabled={!!product && !dirty}>{product ? "Guardar cambios" : "Crear producto"}</Button>
       </div>
     </form>
+  );
+}
+
+function rowLabel(r: ItemRow, i: number, suppliers?: Supplier[]) {
+  const sup = suppliers?.find((x) => String(x.id) === r.supplierId)?.tradeName;
+  const concept = r.concept.trim() || (sup ? "Presupuesto de proveedor" : `Concepto ${i + 1}`);
+  return sup && concept !== sup ? `${concept} · ${sup}` : concept;
+}
+
+/** Tarjetas de opción única (método de costo / precio). */
+function Choice({ name, value, options, onChange, disabled, columns }: {
+  name: string; value: string; options: Record<string, { label: string; help: string }>; onChange: (k: string) => void; disabled?: boolean; columns: 2 | 3;
+}) {
+  return (
+    <div className={cn("grid gap-2", columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")} role="radiogroup">
+      {Object.entries(options).map(([k, m]) => (
+        <label key={k} className={cn("flex gap-3 rounded-xl border border-line bg-white p-3 has-[:checked]:border-coffee has-[:checked]:ring-1 has-[:checked]:ring-coffee", disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer")}>
+          <input type="radio" name={name} value={k} checked={value === k} disabled={disabled} onChange={() => onChange(k)} className="mt-1 accent-[#402622]" />
+          <span><span className="block text-sm font-medium">{m.label}</span><span className="text-xs text-stone">{m.help}</span></span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Tabla "Presupuestos y costos de fabricación": varios proveedores y conceptos por producto. */
+function CostItemsTable({ rows, onChange, suppliers, readOnly, canCreateSupplier, onSupplierCreated }: {
+  rows: ItemRow[]; onChange: (r: ItemRow[]) => void; suppliers: Supplier[]; readOnly: boolean; canCreateSupplier: boolean; onSupplierCreated: () => void;
+}) {
+  const [creatingFor, setCreatingFor] = React.useState<string | null>(null);
+  const upd = (key: string, patch: Partial<ItemRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const total = rows.reduce((t, r) => t + (toNumberOrNull(r.amount) ?? 0) * (toNumberOrNull(r.quantity) ?? 1), 0);
+  const pending = rows.filter((r) => toNumberOrNull(r.amount) == null).length;
+  return (
+    <div className="rounded-xl border border-line bg-white">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <div>
+          <p className="text-sm font-medium text-coffee">Presupuestos y costos de fabricación</p>
+          <p className="text-xs text-stone">Un renglón por presupuesto o concepto (carpintería, tapicería, herrería, piedra…). Importe vacío = pendiente.</p>
+        </div>
+        {!readOnly && <Button size="sm" variant="secondary" onClick={() => onChange([...rows, emptyRow()])}><Plus className="h-4 w-4" />Agregar concepto</Button>}
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 py-5 text-sm text-stone">Sin conceptos. Agrega el presupuesto de cada proveedor o un importe general de fabricación.</p>
+      ) : (
+        <ul className="divide-y divide-line/70">
+          {rows.map((r) => (
+            <li key={r.key} className="grid gap-2 px-4 py-3 md:grid-cols-12">
+              <Field label="Concepto" className="md:col-span-3">
+                <Input value={r.concept} disabled={readOnly} maxLength={200} placeholder={r.supplierId ? "Presupuesto de proveedor" : "Costo de fabricación"}
+                  onChange={(e) => upd(r.key, { concept: e.target.value })} />
+              </Field>
+              <Field label="Proveedor (opcional)" className="md:col-span-3">
+                <div className="flex gap-1">
+                  <Select value={r.supplierId} disabled={readOnly} onChange={(e) => upd(r.key, { supplierId: e.target.value })}>
+                    <option value="">Sin proveedor</option>
+                    {suppliers.map((sup) => <option key={sup.id} value={sup.id}>{sup.tradeName}</option>)}
+                  </Select>
+                  {!readOnly && canCreateSupplier && (
+                    <Button size="icon" variant="ghost" title="Registrar proveedor" aria-label="Registrar proveedor" onClick={() => setCreatingFor(r.key)}><UserPlus className="h-4 w-4" /></Button>
+                  )}
+                </div>
+              </Field>
+              <Field label="Importe" className="md:col-span-2">
+                <CurrencyInput value={r.amount} disabled={readOnly} placeholder="Pendiente" onChange={(e) => upd(r.key, { amount: e.target.value })} />
+              </Field>
+              <Field label="Cant." className="md:col-span-1">
+                <Input type="number" min={0.0001} step="0.0001" value={r.quantity} disabled={readOnly} onChange={(e) => upd(r.key, { quantity: e.target.value })} />
+              </Field>
+              <Field label="Con otra medida" className="md:col-span-2">
+                <Select value={r.scaling} disabled={readOnly} onChange={(e) => upd(r.key, { scaling: e.target.value as ItemScaling })}>
+                  {Object.entries(itemScaling).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </Select>
+              </Field>
+              <div className="flex items-end justify-end md:col-span-1">
+                {!readOnly && <Button size="icon" variant="ghost" aria-label="Quitar concepto" onClick={() => onChange(rows.filter((x) => x.key !== r.key))}><Trash2 className="h-4 w-4" /></Button>}
+              </div>
+              <Field label="Fecha del presupuesto" className="md:col-span-3">
+                <Input type="date" value={r.budgetDate} disabled={readOnly} onChange={(e) => upd(r.key, { budgetDate: e.target.value })} />
+              </Field>
+              <Field label="Referencia del presupuesto" className="md:col-span-5">
+                <Input value={r.budgetReference} disabled={readOnly} maxLength={120} placeholder="Folio, mensaje o nota del proveedor" onChange={(e) => upd(r.key, { budgetReference: e.target.value })} />
+              </Field>
+              <div className="flex items-end gap-2 md:col-span-4">
+                {r.validationStatus === "FILE_PENDING_VALIDATION" && <StatusBadge label="Del archivo · por validar" tone="warning" />}
+                {r.sourceReference && <span className="truncate text-xs text-stone" title={r.sourceReference}>{r.sourceReference}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex justify-between border-t border-line px-4 py-3 text-sm">
+        <span className="text-stone">{pending > 0 ? `${pending} concepto(s) pendiente(s)` : "Costo acumulado"}</span>
+        <span className="num font-semibold text-coffee">{money(total)}</span>
+      </div>
+      <QuickSupplier open={creatingFor !== null} onOpenChange={(o) => !o && setCreatingFor(null)}
+        onCreated={(sup) => { onSupplierCreated(); if (creatingFor) upd(creatingFor, { supplierId: String(sup.id) }); setCreatingFor(null); }} />
+    </div>
+  );
+}
+
+/** Alta rápida de proveedor (sólo nombre; los demás datos se completan después en Proveedores). */
+function QuickSupplier({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: (s: Supplier) => void }) {
+  const [name, setName] = React.useState("");
+  const create = useMutation({
+    mutationFn: () => api<Supplier>("/suppliers", { method: "POST", body: { tradeName: name.trim() } }),
+    onSuccess: (sup) => { toast.success("Proveedor registrado", { description: sup.tradeName }); setName(""); onCreated(sup); },
+  });
+  return (
+    <Modal open={open} onOpenChange={onOpenChange} title="Registrar proveedor" size="sm" description="Sólo el nombre; completa sus datos después en Proveedores."
+      footer={<><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button loading={create.isPending} disabled={!name.trim()} onClick={() => create.mutate()}>Registrar</Button></>}>
+      <Field label="Nombre del proveedor" required><Input value={name} autoFocus maxLength={150} onChange={(e) => setName(e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
+/** 7 · Resumen económico (vista previa con los datos del formulario). */
+function EconomicSummary({ preview: p }: { preview: CompositionPreview }) {
+  const pendingCost = !p.costKnown;
+  const profitTone = p.estimatedProfit == null ? undefined : p.estimatedProfit < 0 ? "text-danger" : "text-success";
+  return (
+    <Card title="Resumen económico" description="Con las medidas originales y los precios vigentes. Sin IVA. Ganancia bruta estimada (no es utilidad fiscal).">
+      <div className="grid gap-3 p-5 sm:grid-cols-3 lg:grid-cols-4">
+        <Metric label="Costo de materiales" value={money(p.materialsCost)} />
+        <Metric label="Presupuestos manuales" value={money(p.costItemsCost)} />
+        <Metric label="Costo de fabricación" value={money(p.manufacturingCost)} />
+        <Metric label="Flete / embalaje / ambos" value={`${money(p.freightCost)} · ${money(p.packagingCost)} · ${money(p.logisticsCost)}`} />
+        <Metric label="Costo total" value={pendingCost ? "Pendiente" : money(p.totalCost)} />
+        <Metric label="Precio sugerido" value={p.suggestedPrice != null ? money(p.suggestedPrice) : "No disponible"} />
+        <Metric label={p.priceMethod === "MANUAL" ? "Precio de venta (establecido)" : "Precio de venta"} value={p.salePrice != null ? money(p.salePrice) : "Pendiente"} strong />
+        <Metric label="Ganancia estimada" value={p.estimatedProfit != null ? <span className={profitTone}>{money(p.estimatedProfit)}</span> : "No disponible"} />
+        <Metric label="Incremento real sobre costo" value={p.estimatedMarkupPercent != null ? percent(p.estimatedMarkupPercent) : "No disponible"} />
+        <Metric label="Margen real sobre venta" value={p.estimatedMarginPercent != null ? percent(p.estimatedMarginPercent) : "No disponible"} />
+      </div>
+      {(p.errors.length > 0 || p.warnings.length > 0) && (
+        <div className="space-y-2 px-5 pb-5">
+          {p.errors.length > 0 && <Alert tone="danger"><ul className="list-disc pl-5">{p.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>}
+          {p.warnings.length > 0 && <Alert tone="warning"><ul className="list-disc pl-5">{p.warnings.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -257,10 +518,10 @@ function Metric({ label, value, strong }: { label: string; value: React.ReactNod
   );
 }
 
-/** Lista de materiales tipo checklist: marcar = incluir en el producto con su cantidad. */
-export function MaterialChecklist({ materials, loading, selected, onChange, error, showPrices, canEditCost }: {
+/** Lista de materiales tipo checklist: marcar = incluir en el producto, con su participación económica. */
+export function MaterialChecklist({ materials, loading, selected, onChange, error, showPrices, showModes, canEditCost, costMethod, costItems }: {
   materials: Material[]; loading?: boolean; selected: Record<number, Selected>; onChange: (s: Record<number, Selected>) => void; error?: string; showPrices: boolean;
-  canEditCost: boolean;
+  showModes: boolean; canEditCost: boolean; costMethod: CostMethod; costItems: { key: string; label: string }[];
 }) {
   const [q, setQ] = React.useState("");
   const [onlySelected, setOnlySelected] = React.useState(false);
@@ -269,25 +530,31 @@ export function MaterialChecklist({ materials, loading, selected, onChange, erro
   const groups = new Map<string, Material[]>();
   visible.forEach((m) => { const k = m.materialTypeName ?? "Otros"; groups.set(k, [...(groups.get(k) ?? []), m]); });
   const count = Object.keys(selected).length;
+  const defaultMode = (m: Material): MaterialCostMode => {
+    if (costMethod === "MANUAL") return costItems.length > 0 ? "INCLUDED" : "INFORMATIVE";
+    return m.costBasis === "PER_PRODUCT" || m.priceStatus === "PER_PRODUCT" ? "MANUAL" : "AUTOMATIC";
+  };
   const toggle = (m: Material, on: boolean) => {
     const next = { ...selected };
-    if (on) next[m.id] = {
-      quantity: "1", scaling: m.unitCode === "SRV" || m.unitCode === "JGO" ? "FIXED" : "LINEAR",
-      costBasis: m.costBasis ?? (m.priceStatus === "PER_PRODUCT" ? "PER_PRODUCT" : "PER_UNIT"), productCost: "",
-    };
-    else delete next[m.id];
+    if (on) {
+      const mode = defaultMode(m);
+      next[m.id] = { quantity: mode === "AUTOMATIC" ? "1" : "", scaling: m.unitCode === "SRV" || m.unitCode === "JGO" ? "FIXED" : "LINEAR", mode, productCost: "",
+        includedKey: mode === "INCLUDED" ? costItems[0]?.key ?? null : null };
+    } else delete next[m.id];
     onChange(next);
   };
   const upd = (id: number, patch: Partial<Selected>) => onChange({ ...selected, [id]: { ...selected[id], ...patch } });
+  const modes = Object.entries(materialCostMode).filter(([k]) => k !== "INCLUDED" || costMethod !== "AUTOMATIC");
   return (
-    <Card title={`Materiales (${count} seleccionados)`}
-      description="Marca los materiales que lleva el producto. Madera y carpintería llevan el precio que da el carpintero por este mueble; los demás, la cantidad que consume.">
+    <Card title={`Materiales (${count} seleccionados)`} description={showModes
+      ? "Marca los materiales del mueble e indica cómo participan en el costo: calculados, con importe propio (p. ej. el precio del carpintero por este mueble), incluidos en un presupuesto o sólo informativos."
+      : "Marca los materiales que lleva el producto e indica cuánto consume de cada uno."}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
         <SearchInput value={q} onChange={setQ} placeholder="Buscar material o tipo" className="sm:w-72" />
         <Checkbox label="Mostrar sólo seleccionados" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} />
       </div>
       {error && <div className="px-5 pt-3"><Alert tone="danger">{error}</Alert></div>}
-      <div className="max-h-[520px] overflow-y-auto">
+      <div className="max-h-[560px] overflow-y-auto">
         {loading && <p className="p-5 text-sm text-stone">Cargando materiales…</p>}
         {!loading && visible.length === 0 && <p className="p-5 text-sm text-stone">No hay materiales que coincidan.</p>}
         {[...groups.entries()].map(([type, list]) => (
@@ -296,6 +563,7 @@ export function MaterialChecklist({ materials, loading, selected, onChange, erro
             <ul className="divide-y divide-line/60">
               {list.map((m) => {
                 const sel = selected[m.id];
+                const notCounted = sel && costMethod === "MANUAL" && sel.mode === "AUTOMATIC";
                 return (
                   <li key={m.id} className={cn("flex flex-wrap items-center gap-3 px-5 py-2.5", sel && "bg-sand/15")}>
                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -305,29 +573,44 @@ export function MaterialChecklist({ materials, loading, selected, onChange, erro
                         <span className="block truncate text-sm">{m.name}</span>
                         <span className="text-xs text-stone">{unitName[m.unitCode] ?? m.unitCode}
                           {showPrices && m.priceStatus !== "PER_PRODUCT" && m.effectiveUnitPrice != null && ` · ${money(m.effectiveUnitPrice)}`}
+                          {m.priceStatus === "PER_PRODUCT" && " · precio por mueble"}
                         </span>
                       </span>
                     </label>
-                    {m.priceStatus === "PENDING" && <StatusBadge label={priceStatus.PENDING.label} tone="warning" />}
+                    {m.priceStatus === "PENDING" && (!sel || sel.mode === "AUTOMATIC") && <StatusBadge label={priceStatus.PENDING.label} tone="warning" />}
                     {sel && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <Select value={sel.costBasis} onChange={(e) => upd(m.id, { costBasis: e.target.value as CostBasis })} className="w-48" aria-label={`Forma de costeo de ${m.name}`}>
-                          {Object.entries(costBasisLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                        </Select>
-                        {sel.costBasis === "PER_PRODUCT" ? (
-                          canEditCost ? (
-                            <Input type="number" min={0} step="0.01" value={sel.productCost} placeholder="Pendiente" onChange={(e) => upd(m.id, { productCost: e.target.value })}
-                              className="w-36" aria-label={`Precio del carpintero de ${m.name} para este mueble`} />
-                          ) : <span className="w-36 text-xs text-stone">Precio del carpintero</span>
-                        ) : (
+                        {showModes && (
+                          <Select value={sel.mode} className="w-60" aria-label={`Participación de ${m.name}`}
+                            onChange={(e) => {
+                              const mode = e.target.value as MaterialCostMode;
+                              upd(m.id, { mode, includedKey: mode === "INCLUDED" ? sel.includedKey ?? costItems[0]?.key ?? null : null, quantity: mode === "AUTOMATIC" && !sel.quantity ? "1" : sel.quantity });
+                            }}>
+                            {modes.map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}
+                          </Select>
+                        )}
+                        {sel.mode === "MANUAL" && (canEditCost ? (
+                          <div className="w-36"><CurrencyInput value={sel.productCost} placeholder="Pendiente" onChange={(e) => upd(m.id, { productCost: e.target.value })} aria-label={`Importe de ${m.name} en este mueble`} /></div>
+                        ) : <span className="w-36 text-xs text-stone">Importe por mueble</span>)}
+                        {sel.mode === "INCLUDED" && (
+                          <Select value={sel.includedKey ?? ""} className="w-56" onChange={(e) => upd(m.id, { includedKey: e.target.value || null })} aria-label={`Presupuesto que incluye ${m.name}`}>
+                            <option value="">Incluido en un presupuesto</option>
+                            {costItems.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                          </Select>
+                        )}
+                        {sel.mode !== "MANUAL" && (
                           <>
-                            <Input type="number" min={0.0001} step="0.0001" value={sel.quantity} onChange={(e) => upd(m.id, { quantity: e.target.value })} className="w-24" aria-label={`Cantidad de ${m.name}`} />
+                            <Input type="number" min={0.0001} step="0.0001" value={sel.quantity} placeholder={sel.mode === "AUTOMATIC" ? "" : "Opcional"}
+                              onChange={(e) => upd(m.id, { quantity: e.target.value })} className="w-24" aria-label={`Cantidad de ${m.name}`} />
                             <span className="w-10 text-xs text-stone">{m.unitCode}</span>
                           </>
                         )}
-                        <Select value={sel.scaling} onChange={(e) => upd(m.id, { scaling: e.target.value as Scaling })} className="w-52" aria-label={`Escalado de ${m.name}`}>
-                          {Object.entries(scalingLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                        </Select>
+                        {(sel.mode === "AUTOMATIC" || sel.mode === "MANUAL") && (
+                          <Select value={sel.scaling} onChange={(e) => upd(m.id, { scaling: e.target.value as Scaling })} className="w-52" aria-label={`Escalado de ${m.name}`}>
+                            {Object.entries(scalingLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                          </Select>
+                        )}
+                        {notCounted && <span className="w-full text-xs text-warning">Con costos manuales este material no se suma. Usa «Mixto» para sumarlo.</span>}
                       </div>
                     )}
                   </li>

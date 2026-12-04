@@ -3,12 +3,12 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PackageSearch, Pencil, Ruler, Trash2 } from "lucide-react";
+import { PackageSearch, Pencil, Ruler, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { date, money, number } from "@/lib/format";
-import { dimensionLabel } from "@/lib/labels";
-import type { CustomDimensionsRequest, Page, PricingResponse, ProductDetail, ProductListItem, QuotationDetail } from "@/types/api";
+import { customPriceMode, dimensionLabel, priceSource } from "@/lib/labels";
+import type { CustomDimensionsRequest, CustomPriceMode, LineOverrides, Page, PricingResponse, ProductDetail, ProductListItem, QuotationDetail } from "@/types/api";
 import { PENDING_ITEM_KEY } from "@/lib/constants";
 import { toNumberOrNull } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { Checkbox, CurrencyInput, Field, Input, PercentageInput, Select, Textare
 import { Modal } from "@/components/ui/overlay";
 import { Thumb } from "@/components/catalog/media";
 import { PriceBreakdown } from "@/components/catalog/price-breakdown";
-import { useCommercial } from "@/hooks/use-catalog";
+import { useAllMaterials, useCommercial } from "@/hooks/use-catalog";
 import { useSession } from "@/providers/session";
 import { CustomerSelector, type CustomerRefValue } from "./customer-selector";
 
@@ -25,8 +25,24 @@ import { CustomerSelector, type CustomerRefValue } from "./customer-selector";
 type Line = {
   key: string; id?: number; productId: number; quantity: number; discountType: "" | "PERCENT" | "AMOUNT"; discountValue: string;
   customDimensions: CustomDimensionsRequest | null; baseCode: string; categoryName?: string; imageUrl?: string; dimensionsText?: string; unitPrice: number;
+  overrides: LineOverrides | null; customized: boolean;
 };
-type Draft = { productId: number; quantity: number; customDimensions: CustomDimensionsRequest | null; editKey?: string };
+type Draft = { productId: number; quantity: number; customDimensions: CustomDimensionsRequest | null; overrides?: LineOverrides | null; editKey?: string };
+
+/** Personalización de la partida en edición (claves = material original / concepto). */
+type MatEdit = { replacementMaterialId: string; quantity: string };
+
+function buildOverrides(mats: Record<number, MatEdit>, items: Record<number, string>, mode: CustomPriceMode | "", special: string): LineOverrides | null {
+  const materials = Object.entries(mats)
+    .map(([id, m]) => ({ materialId: Number(id), replacementMaterialId: m.replacementMaterialId ? Number(m.replacementMaterialId) : null, quantity: toNumberOrNull(m.quantity) }))
+    .filter((m) => m.replacementMaterialId || m.quantity);
+  const costItems = Object.entries(items).filter(([, a]) => toNumberOrNull(a) !== null).map(([id, a]) => ({ costItemId: Number(id), amount: toNumberOrNull(a)! }));
+  const o: LineOverrides = {
+    materials: materials.length ? materials : null, costItems: costItems.length ? costItems : null,
+    customPriceMode: mode || null, specialUnitPrice: mode === "SPECIAL" ? toNumberOrNull(special) : null,
+  };
+  return o.materials || o.costItems || o.customPriceMode ? o : null;
+}
 
 let seq = 0;
 const k = () => `l${++seq}`;
@@ -73,8 +89,20 @@ function ItemModal({ draft, onClose, onConfirm, applyTax }: { draft: Draft; onCl
   const [useCustom, setUseCustom] = React.useState(!!draft.customDimensions);
   const [unit, setUnit] = React.useState(draft.customDimensions?.unit ?? "m");
   const [measure, setMeasure] = React.useState(initialMeasure != null ? String(initialMeasure) : "");
+  const { can } = useSession();
+  const canCosts = can("COSTS_VIEW");
+  const canSpecial = can("QUOTATIONS_DISCOUNT") || can("PRICING_MANAGE");
+  const o = draft.overrides;
+  const [showCustomize, setShowCustomize] = React.useState(!!o);
+  const [mats, setMats] = React.useState<Record<number, MatEdit>>(() => Object.fromEntries((o?.materials ?? []).map((m) => [m.materialId, {
+    replacementMaterialId: m.replacementMaterialId ? String(m.replacementMaterialId) : "", quantity: m.quantity != null ? String(m.quantity) : "" }])));
+  const [itemAmounts, setItemAmounts] = React.useState<Record<number, string>>(() => Object.fromEntries((o?.costItems ?? []).map((c) => [c.costItemId, String(c.amount)])));
+  const [priceMode, setPriceMode] = React.useState<CustomPriceMode | "">(o?.customPriceMode ?? "");
+  const [special, setSpecial] = React.useState(o?.specialUnitPrice != null ? String(o.specialUnitPrice) : "");
+  const allMaterials = useAllMaterials(showCustomize);
   const custom: CustomDimensionsRequest | null = useCustom && toNumberOrNull(measure) !== null ? { unit, [refKey]: toNumberOrNull(measure) } : null;
-  const body = JSON.stringify({ productId: draft.productId, quantity: Math.max(1, Number(quantity) || 1), applyTax, customDimensions: custom });
+  const overrides = buildOverrides(mats, itemAmounts, priceMode === "PROPORTIONAL" || priceMode === "RECALCULATE" ? (custom ? priceMode : "") : priceMode, special);
+  const body = JSON.stringify({ productId: draft.productId, quantity: Math.max(1, Number(quantity) || 1), applyTax, customDimensions: custom, overrides });
   const calc = useQuery({
     queryKey: ["calc", body], enabled: !!p && (!useCustom || !!custom), retry: false, placeholderData: (x) => x,
     queryFn: () => api<PricingResponse>("/pricing/calculate", { method: "POST", body: JSON.parse(body) }),
@@ -87,7 +115,7 @@ function ItemModal({ draft, onClose, onConfirm, applyTax }: { draft: Draft; onCl
         <Button disabled={!p || !r?.valid || calc.isFetching} onClick={() => p && r && onConfirm({
           id: undefined, productId: p.id, quantity: Math.max(1, Number(quantity) || 1), customDimensions: custom, baseCode: p.baseCode, categoryName: p.categoryName,
           imageUrl: p.images.find((i) => i.main)?.file.url ?? p.images[0]?.file.url, dimensionsText: custom ? r.customDimensions?.requestedDimensionsText ?? p.dimensionsText : p.dimensionsText,
-          unitPrice: r.unitPrice,
+          unitPrice: r.unitPrice, overrides, customized: !!overrides,
         })}>{draft.editKey ? "Actualizar partida" : "Agregar a cotización"}</Button>
       </>}>
       {!p ? <p className="text-sm text-stone">Cargando producto…</p> : (
@@ -113,6 +141,65 @@ function ItemModal({ draft, onClose, onConfirm, applyTax }: { draft: Draft; onCl
                 )}
               </div>
             ) : <p className="text-xs text-stone">Este producto se cotiza sólo en sus medidas originales.</p>}
+            <div className="rounded-xl border border-line bg-white">
+              <button type="button" className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm" onClick={() => setShowCustomize((x) => !x)}>
+                <span className="inline-flex items-center gap-2 font-medium text-coffee"><SlidersHorizontal className="h-4 w-4" />Personalizar esta partida</span>
+                <span className="text-xs text-stone">{overrides ? "Personalizada" : "Tela, consumo, presupuestos o precio"}</span>
+              </button>
+              {showCustomize && (
+                <div className="space-y-4 border-t border-line px-4 py-4">
+                  <p className="text-xs text-stone">Los cambios aplican sólo a esta partida: el producto y su ficha no se modifican.</p>
+                  {p.materials.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="eyebrow">Materiales</p>
+                      {p.materials.map((m) => {
+                        const e = mats[m.materialId] ?? { replacementMaterialId: "", quantity: "" };
+                        const alternatives = (allMaterials.data ?? []).filter((x) => x.materialTypeId === m.materialTypeId && x.id !== m.materialId);
+                        const est = r?.materials?.find((x) => x.materialId === (e.replacementMaterialId ? Number(e.replacementMaterialId) : m.materialId));
+                        const upd = (patch: Partial<MatEdit>) => setMats((cur) => ({ ...cur, [m.materialId]: { ...e, ...patch } }));
+                        return (
+                          <div key={m.materialId} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]">
+                            <div className="min-w-0 text-sm"><span className="block truncate">{m.name}</span><span className="text-xs text-stone">{m.materialTypeName}</span></div>
+                            <Select value={e.replacementMaterialId} onChange={(ev) => upd({ replacementMaterialId: ev.target.value })} aria-label={`Sustituir ${m.name}`}>
+                              <option value="">Sin cambio</option>
+                              {alternatives.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                            </Select>
+                            <Input type="number" min={0.0001} step="0.0001" value={e.quantity} aria-label={`Consumo de ${m.name}`}
+                              placeholder={est?.quantity != null ? `${number(est.quantity)} ${m.unitCode}` : m.quantity != null ? `${number(m.quantity)} ${m.unitCode}` : "Consumo"}
+                              onChange={(ev) => upd({ quantity: ev.target.value })} />
+                          </div>
+                        );
+                      })}
+                      <p className="text-xs text-stone">Sustituir reemplaza el costo del material original (no se suman ambos). El consumo vacío usa la estimación.</p>
+                    </div>
+                  )}
+                  {canCosts && (r?.costItems?.length ?? 0) > 0 && (
+                    <div className="space-y-2">
+                      <p className="eyebrow">Presupuestos para esta partida</p>
+                      {r!.costItems!.map((c) => (
+                        <div key={c.id} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_160px]">
+                          <span className="text-sm">{c.concept}{c.supplierName && <span className="text-xs text-stone"> · {c.supplierName}</span>}
+                            {!c.overridden && c.amount != null && <span className="block text-xs text-stone">Estimado: {money(c.amount)}</span>}</span>
+                          <CurrencyInput value={itemAmounts[c.id] ?? ""} placeholder="Nuevo importe" onChange={(ev) => setItemAmounts((cur) => ({ ...cur, [c.id]: ev.target.value }))} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {(canSpecial || (p.priceMethod === "MANUAL" && custom)) && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Precio de la partida" hint={priceMode ? customPriceMode[priceMode]?.help : undefined}>
+                        <Select value={priceMode} onChange={(ev) => setPriceMode(ev.target.value as CustomPriceMode | "")}>
+                          <option value="">{p.priceMethod === "MANUAL" ? "Precio establecido del producto" : "Precio automático"}</option>
+                          {Object.entries(customPriceMode).filter(([key]) => (key === "SPECIAL" ? canSpecial : p.priceMethod === "MANUAL" && !!custom))
+                            .map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}
+                        </Select>
+                      </Field>
+                      {priceMode === "SPECIAL" && <Field label="Precio especial (sin IVA)"><CurrencyInput value={special} onChange={(ev) => setSpecial(ev.target.value)} /></Field>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
             {calc.error && <Alert tone="danger">{(calc.error as ApiError).message}</Alert>}
             {r && !r.valid && <Alert tone="warning" title="No se puede cotizar"><ul className="list-disc pl-5">{r.errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>}
             {r?.valid && <PriceBreakdown result={r} compact />}
@@ -133,6 +220,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
     key: k(), id: i.id, productId: i.productId, quantity: i.quantity, discountType: i.discountType ?? "", discountValue: i.discountValue ? String(i.discountValue) : "",
     customDimensions: i.custom ? { unit: i.custom.unit, length: i.custom.requestedLength ?? null, width: i.custom.requestedWidth ?? null, height: i.custom.requestedHeight ?? null, diameter: i.custom.requestedDiameter ?? null } : null,
     baseCode: i.baseCode, categoryName: i.categoryName, imageUrl: i.imageUrl, dimensionsText: i.custom?.requestedDimensionsText ?? i.dimensionsText, unitPrice: i.unitPrice,
+    overrides: i.overrides ?? null, customized: !!i.overrides || (!!i.priceSource && i.priceSource !== "SUGGESTED" && i.priceSource !== "MANUAL"),
   })));
   const [h, setH] = React.useState({
     validUntil: quotation?.validUntil ?? "", deliveryAddress: quotation?.deliveryAddress ?? "", notes: quotation?.notes ?? "",
@@ -151,7 +239,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
       sessionStorage.removeItem(PENDING_ITEM_KEY);
       try {
         const p = JSON.parse(raw);
-        if (p?.productId) setDraft({ productId: p.productId, quantity: p.quantity ?? 1, customDimensions: p.customDimensions ?? null });
+        if (p?.productId) setDraft({ productId: p.productId, quantity: p.quantity ?? 1, customDimensions: p.customDimensions ?? null, overrides: p.overrides ?? null });
       } catch { /* ignorar */ }
     }
   }, [quotation]);
@@ -174,7 +262,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
         applyTax: h.applyTax, advancePercent: toNumberOrNull(h.advancePercent),
         generalDiscountType: h.generalDiscountType || null, generalDiscountValue: toNumberOrNull(h.generalDiscountValue),
         items: lines.map((l) => ({ id: l.id ?? null, productId: l.productId, quantity: l.quantity, discountType: l.discountType || null,
-          discountValue: toNumberOrNull(l.discountValue), customDimensions: l.customDimensions, description: null })),
+          discountValue: toNumberOrNull(l.discountValue), customDimensions: l.customDimensions, description: null, overrides: l.overrides })),
         version: quotation?.version,
       };
       return quotation ? api<QuotationDetail>(`/quotations/${quotation.id}`, { method: "PATCH", body }) : api<QuotationDetail>("/quotations", { method: "POST", body });
@@ -212,7 +300,11 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
                     <div className="min-w-0">
                       <p className="font-medium"><span className="num">{idx + 1}. {l.baseCode}</span> <span className="text-xs font-normal text-stone">{l.categoryName}</span></p>
                       <p className="mt-0.5 text-xs text-stone">{l.dimensionsText}</p>
-                      {l.customDimensions && <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial</p>}
+                      <div className="mt-1 flex flex-wrap gap-3">
+                        {l.customDimensions && <p className="inline-flex items-center gap-1 text-xs text-taupe"><Ruler className="h-3.5 w-3.5" />Medida especial</p>}
+                        {l.overrides && <p className="inline-flex items-center gap-1 text-xs text-taupe"><SlidersHorizontal className="h-3.5 w-3.5" />Personalizada
+                          {l.overrides.customPriceMode && ` · ${priceSource[l.overrides.customPriceMode === "SPECIAL" ? "SPECIAL" : l.overrides.customPriceMode === "PROPORTIONAL" ? "CUSTOM_PROPORTIONAL" : "CUSTOM_RECALCULATED"]}`}</p>}
+                      </div>
                       <div className="mt-3 flex flex-wrap items-end gap-3">
                         <Field label="Cantidad" className="w-24"><Input type="number" min={1} value={l.quantity} onChange={(e) => updLine(l.key, { quantity: Math.max(1, Number(e.target.value) || 1) })} /></Field>
                         {canDiscount && (
@@ -230,7 +322,7 @@ export function QuotationEditor({ quotation }: { quotation?: QuotationDetail }) 
                     <div className="flex flex-row items-start justify-between gap-2 md:flex-col md:items-end">
                       <div className="text-right"><p className="text-xs text-stone">Precio unitario (sin IVA)</p><p className="num font-medium">{money(l.unitPrice)}</p></div>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" aria-label="Cambiar cantidad o medida" onClick={() => setDraft({ productId: l.productId, quantity: l.quantity, customDimensions: l.customDimensions, editKey: l.key })}><Pencil className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" aria-label="Cambiar cantidad, medida o personalización" onClick={() => setDraft({ productId: l.productId, quantity: l.quantity, customDimensions: l.customDimensions, overrides: l.overrides, editKey: l.key })}><Pencil className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="icon" className="text-danger" aria-label="Quitar partida" onClick={() => { setLines((ls) => ls.filter((x) => x.key !== l.key)); setDirty(true); }}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     </div>

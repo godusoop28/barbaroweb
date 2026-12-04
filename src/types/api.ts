@@ -31,10 +31,22 @@ export type AdjustmentMethod = "PROPORTIONAL" | "BY_COMPONENTS";
 export type ReferenceSource = "MATERIALS" | "SUPPLIER";
 export type TimeUnit = "DAYS" | "WEEKS" | "MONTHS";
 export type ChargeMode = "IN_COST" | "SEPARATE_CHARGE" | "ABSORBED";
+/** Decisión 1: cómo se obtiene el costo de fabricación. */
+export type CostMethod = "AUTOMATIC" | "MANUAL" | "MIXED";
+/** Decisión 2: cómo se determina el precio de venta. */
+export type PriceMethod = "AUTOMATIC" | "MANUAL";
+/** Participación económica de un material en el producto. */
+export type MaterialCostMode = "AUTOMATIC" | "MANUAL" | "INCLUDED" | "INFORMATIVE";
+export type CostItemType = "SUPPLIER_BUDGET" | "MANUFACTURING" | "MATERIAL" | "SERVICE" | "OTHER";
+export type ItemScaling = "LINEAR" | "AREA" | "FIXED" | "MANUAL";
+export type CustomPriceMode = "RECALCULATE" | "PROPORTIONAL" | "SPECIAL";
+export type PriceSource = "SUGGESTED" | "MANUAL" | "CUSTOM_RECALCULATED" | "CUSTOM_PROPORTIONAL" | "SPECIAL";
+export type ConfigStatus = "READY" | "COST_PENDING" | "PRICE_PENDING";
 
 export type ProductListItem = {
   id: number; baseCode: string; categoryId: number; categoryName: string; active: boolean; mainImage?: FileDto; dimensionsText?: string; manufacturingTimeText?: string;
   materialsCount: number; customDimensionsEnabled: boolean; unitPrice?: number | null; priceReady: boolean; updatedAt: string;
+  costMethod: CostMethod; priceMethod: PriceMethod; costKnown: boolean; totalCost?: number | null; configStatus: ConfigStatus; costItemsCount: number;
 };
 export type ProductImage = { id: number; file: FileDto; main: boolean; sortOrder: number; caption?: string };
 export type SupplierLink = { supplierId: number; supplierName: string; cost?: number; leadTimeDays?: number; notes?: string };
@@ -42,13 +54,26 @@ export type ProductMaterial = {
   id: number; materialId: number; name: string; materialTypeId: number; materialTypeName?: string; unitCode: string; quantity?: number | null; scaling: Scaling; materialActive: boolean;
   costBasis: CostBasis; productCost?: number | null;
   priceStatus: PriceStatus; unitPrice?: number | null; amount?: number | null; ruleSummary?: string | null; image?: FileDto;
+  costMode: MaterialCostMode; includedInCostItemId?: number | null; counted: boolean;
+};
+/** Concepto de "Presupuestos y costos de fabricación" (sólo con permiso de costos). */
+export type CostItem = {
+  id: number; concept: string; supplierId?: number | null; supplierName?: string | null; materialId?: number | null; materialName?: string | null;
+  costType: CostItemType; amount?: number | null; quantity: number; total?: number | null; scaling: ItemScaling; budgetDate?: string | null;
+  budgetReference?: string | null; validationStatus: "CONFIRMED" | "FILE_PENDING_VALIDATION"; sourceReference?: string | null; notes?: string | null;
+  active: boolean; sortOrder: number;
 };
 export type CustomDimensionsConfig = {
   enabled: boolean; referenceDimension?: Dimension; originalMeasure?: number; adjustmentMethod?: AdjustmentMethod; referenceCostSource?: ReferenceSource;
   supplierReferenceCost?: number | null; minMeasure?: number; maxMeasure?: number;
 };
 export type Issue = { code: string; message: string; materialId?: number };
-export type ProductPricing = { valid: boolean; errors: Issue[]; unitPrice?: number | null; materialsCost?: number | null; manufacturingCost?: number | null; totalCost?: number | null; markupStrategy?: string; markupPercent?: number };
+export type ProductPricing = {
+  valid: boolean; errors: Issue[]; unitPrice?: number | null; materialsCost?: number | null; manufacturingCost?: number | null; totalCost?: number | null; markupStrategy?: string; markupPercent?: number;
+  warnings: Issue[]; costKnown: boolean; costItemsCost?: number | null; packagingCost?: number | null; freightCost?: number | null; logisticsCost?: number | null;
+  suggestedPrice?: number | null; manualPrice?: number | null; priceSource?: PriceSource | null; estimatedProfit?: number | null; estimatedMarkupPercent?: number | null;
+  estimatedMarginPercent?: number | null;
+};
 export type ProductDetail = {
   id: number; baseCode: string; categoryId: number; categoryName: string; categoryCode: string; active: boolean;
   manufacturingTimeValue?: number; manufacturingTimeMax?: number; manufacturingTimeUnit?: TimeUnit; manufacturingTimeText?: string; internalNotes?: string;
@@ -57,11 +82,21 @@ export type ProductDetail = {
   customDimensions: CustomDimensionsConfig; materials: ProductMaterial[]; images: ProductImage[]; suppliers: SupplierLink[]; pricing: ProductPricing;
   setupWarnings: string[]; legacy?: { name?: string; baseCost?: number; fixedPrice?: number } | null; costsVisible: boolean;
   createdAt: string; updatedAt: string; createdByName?: string; updatedByName?: string; version: number;
+  costMethod: CostMethod; priceMethod: PriceMethod; manualPrice?: number | null; manualPriceSource?: "MANUAL" | "SUGGESTED" | "CATALOG" | "FILE" | null;
+  logisticsCost?: number | null; logisticsMode: ChargeMode; costValidation?: "CONFIRMED" | "FILE_PENDING_VALIDATION" | null; economicSource?: string | null;
+  costItems: CostItem[];
 };
 
 // ---------------- precios
 export type Step = { kind: "COST" | "PRICE" | "INFO"; label: string; detail?: string; amount?: number };
-export type MaterialResult = { materialId: number; name: string; typeName?: string; unitCode: string; originalQuantity: number; quantity: number; scaling: Scaling; unitPrice?: number; amount?: number; ruleDescription?: string; pending: boolean };
+export type MaterialResult = {
+  materialId: number; name: string; typeName?: string; unitCode: string; originalQuantity: number; quantity: number; scaling: Scaling; unitPrice?: number; amount?: number; ruleDescription?: string; pending: boolean;
+  costMode?: MaterialCostMode; counted?: boolean; includedIn?: string | null; note?: string | null;
+};
+export type CostItemResult = {
+  id?: number | null; concept: string; type?: CostItemType; supplierId?: number | null; supplierName?: string | null; unitAmount?: number | null; quantity: number;
+  originalAmount?: number | null; amount?: number | null; scaling: ItemScaling; factor: number; estimated: boolean; overridden: boolean; pending: boolean;
+};
 export type CustomDimensionsInfo = {
   referenceDimension: Dimension; unit: string; originalMeasure: number; requestedMeasure: number; factor: number; method: AdjustmentMethod;
   originalDimensionsText?: string; requestedDimensionsText?: string;
@@ -70,14 +105,30 @@ export type CostDetail = {
   materialsCost: number; manufacturingCost: number; packagingCost: number; packagingMode: ChargeMode; freightCost: number; freightMode: ChargeMode; costForPrice: number; totalCost: number;
   markupStrategy?: string; markupPercent?: number; estimatedProfit?: number; estimatedMarginPercent?: number; materials: MaterialResult[];
   referenceSource?: ReferenceSource; referenceCost?: number; adjustedCost?: number; costDifference?: number;
+  costMethod?: CostMethod; costKnown?: boolean; costItems?: CostItemResult[]; costItemsCost?: number; logisticsCost?: number; logisticsMode?: ChargeMode;
+  suggestedPrice?: number | null; estimatedMarkupPercent?: number | null;
+};
+export type MaterialChoice = { materialId: number; name: string; typeName?: string; materialTypeId?: number; unitCode: string; quantity?: number | null; costMode?: MaterialCostMode; note?: string | null };
+export type CostItemChoice = { id: number; concept: string; supplierName?: string | null; amount?: number | null; scaling: ItemScaling; overridden: boolean };
+/** Personalización de una partida de cotización (nunca modifica el producto). */
+export type LineOverrides = {
+  materials?: { materialId: number; replacementMaterialId?: number | null; quantity?: number | null }[] | null;
+  costItems?: { costItemId: number; amount: number }[] | null;
+  customPriceMode?: CustomPriceMode | null; specialUnitPrice?: number | null;
 };
 export type PricingResponse = {
   valid: boolean; errors: Issue[]; warnings: Issue[]; productId: number; baseCode: string; categoryName?: string; dimensionsText?: string; manufacturingTimeText?: string;
   customDimensions?: CustomDimensionsInfo | null; originalUnitPrice?: number; unitPrice: number; priceDifference?: number; quantity: number; grossAmount: number; discountAmount: number;
   netAmount: number; applyTax: boolean; taxRate: number; taxAmount: number; total: number; separateFreight: number; separatePackaging: number; steps: Step[]; cost?: CostDetail; notice?: string;
+  priceMethod?: PriceMethod; priceSource?: PriceSource | null; manualPrice?: number | null; materials?: MaterialChoice[]; costItems?: CostItemChoice[];
 };
 export type CustomDimensionsRequest = { unit: string; length?: number | null; width?: number | null; height?: number | null; diameter?: number | null };
-export type CompositionPreview = { valid: boolean; errors: Issue[]; materials: MaterialResult[]; materialsCount: number; materialsCost?: number; manufacturingCost?: number; totalCost?: number; markupStrategy?: string; markupPercent?: number; unitPrice?: number };
+export type CompositionPreview = {
+  valid: boolean; errors: Issue[]; materials: MaterialResult[]; materialsCount: number; materialsCost?: number; manufacturingCost?: number; totalCost?: number | null; markupStrategy?: string; markupPercent?: number; unitPrice?: number | null;
+  warnings: Issue[]; costMethod: CostMethod; priceMethod: PriceMethod; costKnown: boolean; costItems: CostItemResult[]; costItemsCost?: number; logisticsCost?: number;
+  packagingCost?: number; freightCost?: number; suggestedPrice?: number | null; salePrice?: number | null; estimatedProfit?: number | null;
+  estimatedMarkupPercent?: number | null; estimatedMarginPercent?: number | null;
+};
 
 export type RuleType = "UNIT_PRICE" | "PERCENTAGE" | "FIXED_AMOUNT" | "PER_UNIT" | "NO_CHANGE" | "PERCENT_OF_UNIT_PRICE" | "MATERIAL_SUBSTITUTION" | "REPLACE_COMPONENT";
 export type BaseType = "MATERIAL_UNIT_PRICE" | "REFERENCE_PRICE" | "CONSUMED_QUANTITY" | "NONE" | "BASE_COST" | "COMPONENT";
@@ -92,6 +143,11 @@ export type Customer = { id: number; firstName: string; lastName?: string; displ
 export type DuplicateWarning = { id: number; displayName: string; whatsapp?: string; email?: string; reason: string };
 export type Supplier = { id: number; tradeName: string; legalName?: string; contactName?: string; phone?: string; email?: string; address?: string; specialties?: string; paymentTerms?: string; leadTimeDays?: number; notes?: string; active: boolean; createdAt: string; updatedAt: string; version: number };
 export type SupplierProduct = { productId: number; baseCode: string; name?: string; cost?: number; leadTimeDays?: number; notes?: string };
+/** Presupuesto de referencia de un proveedor en un producto (no es una orden ni un pago). */
+export type SupplierProductCost = {
+  costItemId: number; productId: number; baseCode: string; categoryName?: string; dimensionsText?: string; concept: string; amount?: number | null; quantity: number;
+  total?: number | null; scaling: ItemScaling; budgetDate?: string | null; budgetReference?: string | null; validationStatus: string; active: boolean;
+};
 export type SupplierMaterial = { materialId: number; code?: string; name: string; typeName: string; cost?: number; notes?: string; primary: boolean };
 
 // ---------------- documentos
@@ -111,7 +167,7 @@ export type QuotationItem = {
   id: number; sortOrder: number; productId: number; categoryName?: string; baseCode: string; imageFileId?: number; imageUrl?: string; description?: string; dimensionsText?: string;
   materialsText?: string; manufacturingTimeText?: string; customDimensions: boolean; custom?: CustomLine | null; quantity: number; unitPrice: number;
   discountType?: "PERCENT" | "AMOUNT"; discountValue: number; discountAmount: number; grossAmount: number; netAmount: number; separateFreight: number; separatePackaging: number;
-  unitCost?: number; totalCost?: number; pricingSteps?: Step[];
+  unitCost?: number; totalCost?: number; pricingSteps?: Step[]; overrides?: LineOverrides | null; priceSource?: PriceSource | null; costKnown: boolean;
 };
 export type QuotationDetail = {
   id: number; folio: string; rootId?: number; revisionOfId?: number; revisionNumber: number; customer: { id: number; name: string; whatsapp?: string; email?: string };
